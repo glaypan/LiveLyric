@@ -12,25 +12,25 @@
 |---|---|
 | 本地目录 | `E:\AI\豆包\vj\LiveLyric` |
 | GitHub | https://github.com/glaypan/LiveLyric （公开） |
-| 当前版本 | v1.4.12（日/夜界面主题 + 投屏全屏设置，已发布） |
-| 最新 Release | https://github.com/glaypan/LiveLyric/releases/tag/v1.4.12 （资产 `LiveLyric-v1.4.12.zip`，100,047 B） |
-| 分支 | `main`，tag `v1.4.12` 指向 `c705c4c`；历史提交 `82d216f`（v1.4.12 功能）、`e3b3550`（v1.4.11）、`8456683`（首版交接说明）、`2a20864`（调试入口）、`7ffb65f`（v1.4.10） |
-| 工作区状态 | v1.4.12 已提交、打 tag 并发布，工作区应为干净状态（以 `git status` 为准） |
+| 当前版本 | v1.5.0（MTC 输出 / MIDI 遥控 / 舞台屏 / 多源逐字 / CSV·SRT） |
+| 最新 Release | https://github.com/glaypan/LiveLyric/releases/tag/v1.5.0 （资产 `LiveLyric-v1.5.0.zip`） |
+| 分支 | `main`，tag `v1.5.0`；`f8bae4a`（v1.5.0 功能）、`583b034`（v1.4.12 HANDOFF）、`c705c4c`（v1.4.12 发布）、`82d216f`（v1.4.12 功能）、`e3b3550`（v1.4.11）、`8456683`（首版交接说明）、`2a20864`（调试入口）、`7ffb65f`（v1.4.10） |
+| 工作区状态 | v1.5.0 已提交（见下）；打 tag 与 Release 后应保持干净（以 `git status` 为准） |
 
 ## 目录结构
 
 | 路径 | 作用 |
 |---|---|
-| `LiveLyric.html` | **构建产物**，177,862 B（SHA256 `1EF83B9A…42C5`），不要手改（下次构建会覆盖） |
+| `LiveLyric.html` | **构建产物**，217,170 B（SHA256 `6FD03896…2E6F`），不要手改（下次构建会覆盖） |
 | `src/_p1_head.html` | HTML 头、设计 token、基础布局 |
 | `src/_p2_css2.css` | 字幕样式、动画、11 套视觉风格、渐隐遮罩 |
-| `src/_p3_console_a.html` | 控制台界面上半（时间码源、偏移、现场工具） |
-| `src/_p4_console_b.html` | 控制台界面下半（样式、歌单、工程） |
-| `src/_p5_output.html` | 输出层结构（`lyrwrap` / `lyrstack` / HUD） |
-| `src/_p6_js_core.js` | 状态、localStorage 持久化、歌词解析（LRC / TTML / SRT / `⌚` 歌词库） |
-| `src/_p7_js_clock.js` | 时钟、`songRaw` / `songShift` / `nowSong`、时间码换算、歌单定位 |
-| `src/_p8_js_out.js` | 投屏渲染、样式应用、渐隐/镜面/描边 |
-| `src/_p9_js_console.js` | 控制台交互、面板轮询、在线取词、LTC 解码与发生器 |
+| `src/_p3_console_a.html` | 控制台界面上半（时间码源、MIDI 遥控、偏移、现场工具） |
+| `src/_p4_console_b.html` | 控制台界面下半（样式、歌单、投屏/舞台屏、工程） |
+| `src/_p5_output.html` | 输出层结构（`lyrwrap` / `lyrstack` / HUD）+ 舞台屏结构（`#stageView`） |
+| `src/_p6_js_core.js` | 状态、localStorage 持久化、歌词解析（LRC / TTML / SRT / CSV / `⌚` 歌词库）、SRT 导出 |
+| `src/_p7_js_clock.js` | 时钟、`songRaw` / `songShift` / `nowSong`、时间码换算、MTC 收发、MIDI 总线与遥控 |
+| `src/_p8_js_out.js` | 投屏渲染、样式应用、渐隐/镜面/描边、舞台屏渲染（`StageApp`） |
+| `src/_p9_js_console.js` | 控制台交互、面板轮询、多源取词、CSV/SRT 入口、舞台屏开窗、LTC 解码与发生器 |
 | `tests/_test_*.js` | 5 个回归测试，`node tests\_test_clock.js` 直接跑，无第三方依赖 |
 | `tools/build.ps1` | 重拼构建脚本（九个片段按固定顺序拼接） |
 | `LiveLyricServer.js` | 本地服务：托管页面 + 网易云/QQ 歌词代理 + LTC WAV 生成（零依赖，无需 npm） |
@@ -50,8 +50,8 @@ powershell -ExecutionPolicy Bypass -File tools\build.ps1
 ```
 
 - 只改 `src/_p1…_p9`，改完必须跑构建重拼 `LiveLyric.html`；直接改产物会在下次构建被覆盖。
-- 拼接用 `\n` 连接，以 **UTF-8 无 BOM** 写回，打印产物字节数。当前产物 177,862 B。
-- 已验证：v1.4.12 产物为 `1EF83B9A54C8B830503A3EF211AF958C751E7D0E03695BC05FC53EB0EBA742C5`；v1.4.11 发布产物为 `458CF0CCC5C7947838DBA7930225B21D2645D948EA4BBC3CD882B0E99D406552`；v1.4.10 产物为 `042B1E40…693830`（同一份 `src/` 仅版本号不同时，可据此判断是否被误改）。
+- 拼接用 `\n` 连接，以 **UTF-8 无 BOM** 写回，打印产物字节数。当前产物 217,170 B。
+- 已验证：v1.5.0 产物为 `6FD038966BA23B9D081D34C96A8A969EB9190902C9608260F2F87B7B35A32E6F`；v1.4.12 产物为 `1EF83B9A…42C5`（177,862 B）；v1.4.11 发布产物为 `458CF0CCC5C7947838DBA7930225B21D2645D948EA4BBC3CD882B0E99D406552`；v1.4.10 产物为 `042B1E40…693830`。
 - 也可用 pwsh 7 跑：`pwsh -ExecutionPolicy Bypass -File tools\build.ps1`。
 - **注意（本次修）**：`tools/build.ps1` 内含中文注释，原先是无 BOM 的 UTF-8，被 Windows PowerShell 5.1 按 ANSI 解码后引号被吞，报 `Missing closing ')'` 直接构建失败。已改为 UTF-8 **带 BOM**，5.1 与 pwsh 7 均能正常执行，产物字节与哈希不变。以后编辑此脚本请保留 BOM。
 - `build.ps1` 支持 `-OutFile` 参数输出到别处（默认仓库根的 `LiveLyric.html`）。
@@ -65,6 +65,7 @@ powershell -ExecutionPolicy Bypass -File tools\build.ps1
 | 绑定地址 | `127.0.0.1`（仅本机，不对外暴露） |
 | 控制台地址 | `http://127.0.0.1:17321/` |
 | 输出层地址 | 同址加 `?mode=output`（点顶栏「输出窗口」即自动开）；加 `&fs=1` 直接请求全屏 |
+| 舞台屏地址 | 同址加 `?mode=stage`（右栏「打开舞台屏」即自动开）；加 `&full=1` 先试原生全屏，失败铺满 |
 | 自检地址 | 加 `?debug=1`，1.2 s 后把自检 JSON 写进页面标题 |
 | 健康检查 | `GET /health` → `{"ok":1,"app":"livelyric","port":17321}`（已在 17399 实测返回 200） |
 
@@ -162,13 +163,100 @@ node LiveLyricServer.js --port 17321 --no-open
 - 曾经踩的坑：`#btnOutFs` 首版是 `opacity:0; pointer-events:none`，只在 hover 时 `.show`，真实点击被 `<div id="stage"> intercepts pointer events` 拦下（等于看不见也点不着）。现为常驻可点、`opacity:.22`，hover/`.show` 提亮，`z-index:6`，原生全屏后 `body.fs-on` 隐藏。
 - `Cast.scan()` 在授权弹窗挂起时会无限等待 → 已加 8 s 超时竞赛 + 「检测中…」按钮禁用反馈。
 
+## v1.5.0 新增：五件现场对接
+
+时间模型 `歌曲秒 = 时间码秒 − anchor + offset` 一行未动，五项全是新的入口与出口。落地位置按「读哪个文件」列，改之前先看这张表。
+
+| 能力 | 主要位置 | 一句话机制 |
+|---|---|---|
+| MTC 输出 | `_p7` `MtcOut` + `_p3` MTC 面板下半 + `_p9` `#swMtcOut` / `refreshMidiPorts()` | 每 4 ms 校「应发四分帧序号」，变了才发 `0xF1`；起点/跑停翻转补整帧码 |
+| MIDI 遥控 | `_p7` `MidiHub` / `MidiCtl` + `_p3`「MIDI 遥控」卡 + `_p9` `renderMidiBinds()` | 一次 access 两用；note/CC 按下才触发，Learn 写 `S.midiMap` |
+| 舞台屏 | `_p5` `#stageView` + `_p1` `body.is-stage` + `_p8` `StageApp` + `_p9` `Cast.openStage()` | `?mode=stage` 第三窗口，只吃总线推送，不读存档 |
+| 多源逐字 | `_p9` `fetchOnline()` / `fetchLrclib()` / `fetchAmllFile()` / `tryAmllUpgrade()` + `_p5` `#olSrc` | 四源；行级结果按 ID 去 AMLL 补逐字，补不到静默 |
+| CSV / SRT | `_p6` `parseCSV()` / `buildSRT()` + `_p4` 工程卡两个按钮 + `_p9` 两个 handler | 列形自适应、引号安全；SRT 按 `dur` 或下一行起点结账 |
+
+### 1. MTC 输出（原来只收不发）
+
+- `MtcOut.start(portId)`：`MidiHub.ensure()` → 取输出口（默认第一个）→ 发一帧整帧码 → `setInterval(tick, 4)`。
+- `tick()` **不是定频硬发**：算 `qi = floor(tc × fps × 4)`，只有 `qi` 变化才发一条，`type = qi % 8`，`value` 按标准位域取；定时器抖动因此不会累积成漂移。
+- `Clock.running` 翻转时补整帧 + 同步 `qf`，接收端立刻对齐。
+- 端口选择存 `S.mtcOut.port`（端口 id），列表由 `MidiHub.onPorts` 回调重刷；换端口会 `stop()` 并提示重开，因为已打开的流绑在旧口。
+- **输入/输出互不影响**：`Mtc.enabled` 管解码，`MtcOut.on` 管发送，可同时开。
+- `Mtc.connect(portId)` 现在也支持指定输入口；不传仍是第一个（向后兼容）。`Mtc.disconnect()` 只停解码、不断端口（遥控还要用）。
+
+### 2. MIDI 遥控
+
+- `MidiHub` 是唯一的 `requestMIDIAccess` 持有者，`onmidimessage` 挂在**所有输入**上，先喂 `Mtc.onMsg`（若是 MTC 帧），再过 `MidiCtl.handle`。
+- `MidiCtl.keyOf()`：`0x90/0x80` → `note:<num>`，`0xB0` → `cc:<num>:on|off`（≥64 为 on）。
+- 只认「按下」：`isPress()` 对 note 看 velocity>0、对 CC 看 ≥64。松开事件被显式丢弃，避免一次踩踏绑两条 / 触发两次。
+- Learn：`MidiCtl.learn = 动作`，下一条按下的消息写入 `S.midiMap` 并 `saveState()`；`onBind` 回调负责恢复按钮与重绘。15 s 超时自动退出。
+- 动作：`go` / `next` / `prev` / `clear` / `cd`（`onCd` 回调到控制台倒计时按钮）。`MidiCtl.fire()` 整段包在 try 里，遥控异常不能把主循环带崩。
+- **注意**：`MidiCtl` 里调用的 `Transport` 定义在 `_p9`。这是运行期调用，不是加载期依赖，顺序没问题；但如果以后把遥控逻辑搬到输出层，`Transport` 在那里不存在。
+
+### 3. 舞台屏（`?mode=stage`）
+
+- 启动分支在 `_p9` 末尾：`IS_OUT` → `OutApp.init()`；`IS_STAGE` → `body.is-stage` + `loadState()` + `StageApp.init()`；否则控制台。
+- `body.is-stage` 下 `.app` / `.out` / `#toast` 全部 `display:none`，`#stageView` 为 `flex`。
+- `StageApp` 收 `clock` / `state` / `lines` 三类总线消息；`state` 到达时整份替换 `S`（`Object.assign({}, DEF_STATE, msg.S)`），保证 `indexAt` 用的是控制台的 tcMode / fps。
+- 剩余时间：有下一行 → `next.t - t`；末行 → `cur.t + dur - t`；无当前行显示 `--.-`。**只有 `snap.running && left<=5` 才加 `.warn`**（待命时标黄会让人误判为告警）。
+- 渲染循环：rAF + 120 ms 定时器兜底（后台节流时 rAF 会停）。
+- 开窗：`Cast.openStage()` 复制当前 URL、删 `mode/cast/fs/full/debug/r/opt`、加 `mode=stage&full=1`，按 `S.stage.screen` 用 `Cast.rectFor()` 定矩形；窗口名 `livelyric_stage` 固定复用；开窗后 0/300/1000 ms 各推一次 state/lines。
+- 全屏：`StageApp.enterFs()` 先试 `FS.enter()`，失败 `FS.fill()` + `hint()`；`F` 键切换。
+- 控制台侧收到 `{type:'hello', from:'stage'}` → `onStageConnected()` 补推 state/lines。
+
+### 4. 多源逐字
+
+| 源 | 实现 | 依赖 |
+|---|---|---|
+| 网易云 / QQ | `fetchPlatform()`（原来那段循环抽成方法） | 内置服务或自定义接口 |
+| LRCLIB | `fetchLrclib()` → `https://lrclib.net/api/search?q=` | 公网，CORS `*` |
+| AMLL | `fetchAmllFile(id)` → `raw.githubusercontent.com/amll-dev/amll-ttml-db/refs/heads/main/<dir>/<id>.<ext>` | 公网，CORS `*` |
+
+- `amllDirs(id)`：纯数字 → `ncm-lyrics`；否则 `qq-lyrics` → `am-lyrics` → `spotify-lyrics`。
+- 每个目录先试 `.ttml` 再试 `.lrc`；解析后统计带 `words` 的行数，`word = words > 0`。
+- `tryAmllUpgrade(id)`：`S.useAmll` 且拿到行级结果时调用，只接受 `word=true` 的版本；失败返回 null，不抛。
+- `fetchAmllByInput()`：纯数字直接用；否则借内置服务 `/lyric?kw=&src=netease` 换 ID。
+- **探测 404 是正常的**：AMLL 库里没有该 ID 时，控制台会出现 `ncm-lyrics/<id>.ttml` 与 `.lrc` 两条 404，结果按原样返回。
+- LRCLIB 只取 `syncedLyrics`，纯文本版直接判失败——不给「均分时间轴」的假同步。
+
+### 5. CSV / SRT
+
+- `looksCsv()`：≥2 行、每行至少 2 列且有可解析时间；首行是 `[mm:ss` 或全文含 `-->` 时直接否决，避免把 LRC / SRT 误判。
+- `parseLyric()` 顺序：`⌚` 库 → TTML → SRT → **CSV** → LRC → 纯文本。
+- `csvSplit()` 支持双引号转义（`""` → `"`）；`csvTime()` 收 `mm:ss(.xx)` / `hh:mm:ss(.xx)` / 纯秒。
+- `parseCSV()` 在前 3 列里找 1–2 个时间列：第一个是起点，第二个是终点；其余非时间列合并为歌词。
+- `buildSRT()`：`dur > 0.05` 用 `dur`，否则 `lineSpan(i)`；末行有 0.25 s 下限；`srtClock()` 输出 `HH:MM:SS,mmm`。
+- 导入后 `META = {title: 文件名去后缀, source: 'CSV · 文件名'}`，并清 `_slotCache` / `_cueRows`。
+
+### 状态新增（都在 `livelyric.state.v1` 里，键还是三个）
+
+- `S.midiMap`：`{'note:60':'go'}`，持久化。
+- `S.mtcOut = {on, port}`：**`on` 不持久化**，`loadState` 里强制置 false，避免刷新后后台偷偷占端口；`port` 保留。
+- `S.stage = {screen}`：舞台屏目标屏，默认 `'auto'`。
+- `S.useAmll`：默认 true。
+- `loadState` 对 `mtcOut` / `stage` 做 `DEF_STATE` 浅合并，`midiMap` 非对象时重置为 `{}`。
+
+### v1.5.0 验证记录（Playwright，`127.0.0.1:17321`，本机 Windows 单屏）
+
+- MTC 输出：桩端口 9 个 tick → `f1 05 / 10 / 21 / 30 / 41 / 50 / 61 / 70 / 07`，解码侧拼回 `01:01:01:07`，与 `3661.28 s @25fps` 一致；整帧码 `240,127,127,1,1,1,0,0,0,247`。
+- MIDI 遥控：`learn` + `[0x90,60,100]` → `{"note:60":"next"}`；note-off 不触发；未绑定 CC 不触发；刷新后绑定仍在。
+- 舞台屏：`?mode=stage&full=1` → `body='is-stage'`；10 行示例歌词，当前行/下一行/剩余时间/时间码均有值；GO 后 TC 从 `01:00:00:00` 走到 `01:00:14:13`，剩余 `3.6 → 3.1`，进度条同步。
+- 多源：`fetchAmllFile('186016')` 29,077 B、62 行全逐字；LRCLIB「晴天 周杰伦」42 行；UI 选 AMLL 源得 62 行逐字；UI 选网易云 + `186016` 自动升级为 62 行逐字，标题带 `· AMLL 逐字`。
+- CSV/SRT：4 行混合样例解析正确；真实 `File` 走 `#csvFile` → 3 行、标题「测试导入」；点「导出 SRT」下载 `测试导入.srt`。
+- 回归：输出层仍正常接收并渲染；控制台 / 舞台屏无 JS 报错（仅一条预期的 `requestFullscreen` 非手势警告，随后铺满）。
+- 5 个测试全部 PASS：`_test_clock`（D 用例 offset +2500ms → raw 12.30 / nowSong 14.80）、`_test_rawsong`、`_test_slot`、`_test_parse_tc`、`_test_embed`。
+
 ## 当前能力速览
 
 - 11 种字幕样式：classic / karaoke / glow / bounce / vertical / minimal / type / neon / duo / marquee / persp；4 组组合预设。
-- 时间码源：LTC（自带解码器，跨零间隔判位 + bit cell 相位跟踪）、MTC（quarter/full frame）、WS（断线指数退避重连 + 5 s 心跳）。
+- 时间码源：LTC（自带解码器，跨零间隔判位 + bit cell 相位跟踪）、MTC（quarter/full frame 收发双向）、WS（断线指数退避重连 + 5 s 心跳）。
+- MIDI 遥控（v1.5.0）：note/CC，Learn 绑定，5 个动作，绑定持久化。
+- 舞台屏（v1.5.0）：独立第三窗口，当前行 / 下一行 / 到下一行剩余时间，独立目标屏与全屏。
 - 每首独立偏移、歌单连续累计（含每首间隔）、Cue 打点模式、`⌚` 绝对码歌词库导入导出。
 - 舞台可读性：字距 / 描边 / 阴影 / 镜面 / 倒计时 / 临时上屏；工程 JSON 导出导入。
-- 在线取词代理网易云 / QQ，成功即写缓存，失败回退缓存。
+- 在线取词：网易云 / QQ（内置服务）+ LRCLIB / AMLL TTML（公网直取，v1.5.0），成功即写缓存，失败回退缓存。
+- 多源逐字（v1.5.0）：行级结果按 ID 自动补 AMLL 逐字，补不到静默维持行级。
+- CSV 导入 / SRT 导出（v1.5.0）。
 - 界面日版 / 夜版 / 自动（v1.4.12），只切控制台与弹窗，投屏画面不受影响。
 - 投屏 / 全屏设置（v1.4.12）：副屏定位（Window Management API 或手动坐标）+ 三种全屏方式 + 失败自动铺满。
 
@@ -176,7 +264,14 @@ node LiveLyricServer.js --port 17321 --no-open
 
 - 浏览器直连网易云 / QQ 官方歌词接口会被同源与防盗链拦，必须走本地服务。
 - 网易云同时请求新旧两个接口并按行数择优：新版接口毫秒精度但匿名态正文可能被版权过滤残缺；旧接口百分秒精度、正文完整。
-- 网易云匿名态基本拿不到 `yrc` 字级时间，逐字请用 QQ 源。
+- 网易云匿名态基本拿不到 `yrc` 字级时间，逐字请用 QQ 源或打开「自动补 AMLL 逐字」。
+- LRCLIB / AMLL 走公网，现场无外网时只剩网易云 / QQ（内置服务）与离线缓存。
+- AMLL TTML 库按平台 ID 收录，覆盖不全；补不到逐字不报错，静默维持行级（控制台会有 2 条 404 探测，属正常）。
+- MTC 输出依赖系统里的虚拟 MIDI 端口（IAC / loopMIDI）；Web MIDI 只在 Chromium 系可用，Safari 不支持。
+- `requestMIDIAccess` 在少数环境会既不弹窗也不拒绝，`MidiHub.ensure()` 加了 10 s 超时兜底；超时后需在地址栏允许「MIDI 设备」再点一次。
+- MIDI 遥控只绑「按下」，不支持长按连发；同一条消息只能绑一个动作。
+- 舞台屏与输出层一样受 `requestFullscreen` 手势限制；脚本失败靠铺满 + `⌃⌘F` / `F11`。
+- 舞台屏不读存档：控制台关掉、或用另一个 origin 打开，它会停在最后一帧。
 - 输出层全屏依赖 `requestFullscreen`，且必须是**输出窗口自身**的用户手势；控制台隔着窗口调用会被拒，自动退铺满。macOS 上 `⌃⌘F` 是可靠退路（Safari 桌面版 Fullscreen API 不全）。
 - 副屏枚举依赖 Window Management API：Chrome / Edge 可用，Safari 不可用，只能手动填坐标；自动化环境里授权弹窗会挂起，靠 8 s 超时兜底。
 - 单屏机器上 `moveTo` 负坐标会被 OS 夹到 0；真实双屏/异 DPI 下的落位未在真机实测。
@@ -191,12 +286,23 @@ node LiveLyricServer.js --port 17321 --no-open
 1. **根目录副本清理**：根目录 `_p*.html/css/js`、`_test_*.js` 是历史残留（`.gitignore` 已排除）。测试已全部改为读 `src/`，但副本仍留在磁盘上，容易误改。建议删除，或明确标注为「只读快照」。
 2. **测试夹具外部依赖**：`tests/_test_parse_tc.js` 仍读 `E:\BaiduNetdiskDownload\金老斯手搓提词器\4ROCK-歌词库(带时间码).json`，换机必挂。应裁一份小样本放进 `tests/fixtures/`，测试内改读相对路径。
 3. **测试退出码**：`_test_slot` / `_test_embed` / `_test_parse_tc` / `_test_rawsong` 只打印结果，不设 `process.exitCode`，无法用于自动检查。建议统一 `RESULT … PASS/FAIL` 并在失败时非零退出。
-4. **版本与发行**：v1.4.12 已发布（tag + Release + 5 文件 ZIP + `RELEASE-v1.4.12.md`）。下个版本仍按同一流程：改 `APP_VER` 与 `<title>`、更新 README/CHANGELOG、跑构建核对字节与哈希、出 5 文件 ZIP、commit + annotated tag + `gh release create`。
-5. **真机验证缺口**：macOS Safari 的 `webkit` 前缀链与 `⌃⌘F` 指引、真实双屏下的副屏落位、`getScreenDetails` 授权后的多屏枚举，均只在本机 Windows + Playwright 单屏环境验证过；上台前建议在目标 Mac + 投影上走一遍「打开并投屏」。
-6. **网易云逐字**：匿名态拿不到 `yrc`。若真需要网易云字级时间，得带登录 cookie 走 eapi（服务端已留有 EAPI 签名路径，尚未接登录态）。
+4. **版本与发行**：v1.5.0 走完同一套流程（`APP_VER` + `<title>` → README/CHANGELOG/`RELEASE-v1.5.0.md` → 构建核对字节与哈希 → 5 文件 ZIP → commit + annotated tag + `gh release create`）。下个版本照抄。
+5. **真机验证缺口**：macOS Safari 的 `webkit` 前缀链与 `⌃⌘F`、真实双屏下的副屏与舞台屏落位、`getScreenDetails` 授权后的多屏枚举、**真实 MIDI 硬件（IAC / loopMIDI / 脚踏 / 打击垫）的 MTC 收发与遥控**、macOS 上舞台窗原生全屏——都只在本机 Windows + Playwright 单屏 + 桩端口环境验证过。上台前必须在目标 Mac / 现场设备上走一遍。
+6. **网易云逐字**：匿名态拿不到 `yrc`。现在靠 AMLL TTML 兜底，覆盖率取决于 AMLL 库；要更稳得带登录 cookie 走 eapi（服务端已留 EAPI 签名路径，尚未接登录态）。
 7. **跨 origin 迁移**：换端口/换机器没有自动搬迁提示，只能靠「导出工程 → 导入」。可在启动时检测「本 origin 无 state 但同机其它端口有缓存」并提示。
 8. **VJ-Studio 交叉核对**：v1.4.10 的 CHANGELOG 提到与 VJ-Studio v3.11.1 做过双软件对照，结论散落在当次对话里，没有形成文档。补一份对照结论到 README 或 `docs/`（**只写文档，不碰 VJ-Studio 的代码**）。
-9. **后台续航与多屏**：已有 rAF 节流兜底（>200 ms 由定时器以 100 ms 接管），但多显示器热插拔、输出窗口被拖动到不同 DPI 屏时的字号重算尚未实测覆盖。
+9. **后台续航与多屏**：输出层与舞台屏都已加 rAF 节流兜底，但多显示器热插拔、窗口被拖到不同 DPI 屏时的字号重算尚未实测覆盖。
+10. **MTC 输出精度**：`setInterval(4ms)` 在 Windows 上实际调度粒度约 15.6 ms，靠「序号变化才发」不至于漂，但连续帧之间会有 ±1 帧抖动；若现场对抖动敏感，可改用 `AudioWorklet` 或 `requestAnimationFrame` + 高精度时间戳对照实测。
+11. **舞台屏字号**：现在按 `vw` 定，4K 竖屏 / 超宽比未专门适配；如需固定「主唱位 3 米可视」的物理字号，要引入屏幕物理尺寸换算。
+12. **CSV 边界**：只认「时间列在前 3 列」；列序不同（如 `歌词,起点`）会导入 0 行，需要手动调列序，后续可加列映射 UI。
+
+## 发行记录
+
+| 版本 | 日期 | 提交 | tag | 资产 |
+|---|---|---|---|---|
+| v1.5.0 | 2026-12-03 | `f8bae4a`（功能） | `v1.5.0` | `LiveLyric-v1.5.0.zip`（120,448 B） |
+| v1.4.12 | 2026-11-22 | `82d216f` / `c705c4c`（发布） | `v1.4.12` → `c705c4c` | `LiveLyric-v1.4.12.zip`（100,047 B） |
+| v1.4.11 | 2026-11-21 | `e3b3550` | `v1.4.11` | — |
 
 ## 接手须知（约束）
 
@@ -208,4 +314,4 @@ node LiveLyricServer.js --port 17321 --no-open
 
 ## 新项目第一条消息（可直接粘贴）
 
-> 接手 LiveLyric 项目。本地目录 `E:\AI\豆包\vj\LiveLyric`，仓库 https://github.com/glaypan/LiveLyric，当前 v1.4.12。先读 `README.md` 和 `HANDOFF.md`。源码只改 `src/_p1…_p9`，改完跑 `tools\build.ps1` 重拼 `LiveLyric.html`。不要动 VJ-Studio 的任何文件。
+> 接手 LiveLyric 项目。本地目录 `E:\AI\豆包\vj\LiveLyric`，仓库 https://github.com/glaypan/LiveLyric，当前 v1.5.0。先读 `README.md` 和 `HANDOFF.md`。源码只改 `src/_p1…_p9`，改完跑 `tools\build.ps1` 重拼 `LiveLyric.html`。不要动 VJ-Studio 的任何文件。
