@@ -508,6 +508,11 @@ const Cast = {
         ? ((s2.isPrimary ? '主屏' : '副屏') + ' · ' + Math.round(s2.width) + '×' + Math.round(s2.height))
         : '跟随窗口所在屏';
     }
+    const stv = (S.stage && S.stage.style) || 'a';
+    $$('#stageStyle button').forEach(b => {
+      const on = b.dataset.sv === stv;
+      if (b.classList.contains('on') !== on) b.classList.toggle('on', on);
+    });
     const sw = $('#swCastManual');
     if (sw) sw.classList.toggle('on', !!c.manual);
     const box = $('#castManual');
@@ -1431,12 +1436,19 @@ const ConsoleApp = {
     };
     if ($('#btnCastOpen')) $('#btnCastOpen').onclick = () => Cast.apply();
 
-    /* --- 舞台屏（v1.5.0）--- */
+    /* --- 舞台屏（v1.5.1）--- */
     if ($('#stageScreen')) $('#stageScreen').onchange = ev => {
       S.stage.screen = ev.target.value;
       saveState();
       Cast.syncUI();
     };
+    /* 排版切换：舞台屏窗口收到 state 就换版，不用重开窗口 */
+    if ($('#stageStyle')) $$('#stageStyle button').forEach(b => b.onclick = () => {
+      S.stage.style = b.dataset.sv || 'a';
+      saveState();
+      Cast.syncUI();
+      Bus.send('state', UI.payload());
+    });
     if ($('#btnStageScan')) $('#btnStageScan').onclick = async () => {
       const btn = $('#btnStageScan');
       const old = btn.textContent;

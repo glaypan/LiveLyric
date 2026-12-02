@@ -40,7 +40,7 @@ function tcToSec(tc, fps) {
 function msToSec(s) { const v = parseFloat(s); return isFinite(v) ? v / 1000 : 0; }
 
 /* ---------- 状态 ---------- */
-const APP_VER = '1.5.0';
+const APP_VER = '1.5.1';
 const DEF_STATE = {
   style: 'classic', bg: 'none', fs: 100, lh: 150, ratio: '16:9',
   fps: 25, offset: 0, smooth: true, showTc: false, cap: true,
@@ -84,8 +84,8 @@ const DEF_STATE = {
   /* MTC 输出（v1.5.0）：把当前时间码按四分帧送出去，喂灯光台 / 录像 / 另一台提词器。
      on 不入档，每次刷新都从关开始，避免后台默默占着端口。 */
   mtcOut: { on: false, port: '' },
-  /* 舞台屏（v1.5.0）：第三窗口开在目标屏幕，显示当前行 / 下一行 / 剩余时间 */
-  stage: { screen: 'auto' },
+  /* 舞台屏（v1.5.1）：第三窗口开在目标屏幕，只有歌词；style 是四种排版 a/b/c/d */
+  stage: { screen: 'auto', style: 'a' },
   /* 多源逐字（v1.5.0）：平台只给到行级时，按歌曲 ID 到 AMLL TTML 库补逐字 */
   useAmll: true
 };

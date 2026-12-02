@@ -122,11 +122,18 @@
         <div style="border-top:1px solid var(--line);margin:12px 0 10px"></div>
         <div class="row"><span class="lab">舞台屏（乐手/主唱）</span><span class="val" id="stageInfo" style="font-size:10px;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">跟随窗口所在屏</span></div>
         <select id="stageScreen" style="margin-bottom:8px"><option value="auto">跟随窗口所在屏</option></select>
+        <div class="row"><span class="lab">舞台屏排版</span></div>
+        <div class="seg" id="stageStyle" style="margin-bottom:8px">
+          <button data-sv="a" class="on">居中</button>
+          <button data-sv="b">提词</button>
+          <button data-sv="c">上下</button>
+          <button data-sv="d">单行</button>
+        </div>
         <div class="grid2">
           <button class="btn sm" id="btnStageScan">刷新列表</button>
           <button class="btn sm primary" id="btnStageOpen">打开舞台屏</button>
         </div>
-        <div class="hint" style="margin-top:8px">舞台屏只显示当前行、下一行与到下一行的剩余时间，不带背景与动效，和观众屏互不影响。</div>
+        <div class="hint" style="margin-top:8px">舞台屏只有歌词：当前行 + 下一行 + 剩余时间。四种排版可随时切换，和观众屏互不影响。</div>
       </div>
 
       <div class="card">

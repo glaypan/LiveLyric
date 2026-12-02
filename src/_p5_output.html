@@ -17,23 +17,14 @@
   <div class="fshint" id="fsHint">本浏览器不允许脚本全屏：按 ⌃⌘F（macOS）或 F11</div>
 </div>
 
-<!-- 舞台屏（?mode=stage）：乐手 / 主唱看的监视屏。只有当前行、下一行、剩余时间 -->
-<div id="stageView">
-  <div class="sv-top">
-    <div class="sv-song"><b id="svTitle">未载入歌词</b><i id="svMeta">STAGE · 等待控制台</i></div>
-    <div class="sv-clock"><b id="svTc">00:00:00:00</b><i id="svState">STANDBY</i></div>
-  </div>
-  <div class="sv-body">
+<!-- 舞台屏（?mode=stage）：乐手 / 主唱看的监视屏。只有歌词与剩余时间，
+     四种排版由 #stageView 上的 sv-a / sv-b / sv-c / sv-d 切换 -->
+<div id="stageView" class="sv-a">
+  <div class="sv-main">
     <div class="sv-cur" id="svCur">—</div>
-    <div class="sv-next">
-      <span class="lab">下一行</span>
-      <span class="txt" id="svNext">—</span>
-    </div>
+    <div class="sv-next"><span class="txt" id="svNext"></span></div>
   </div>
-  <div class="sv-foot">
-    <div class="sv-bar"><i id="svBar"></i></div>
-    <div class="sv-left"><b id="svLeft">--.-</b><span>到下一行</span></div>
-  </div>
+  <div class="sv-left" id="svLeftWrap"><b id="svLeft">--.-</b></div>
   <div class="sv-hint" id="svHint"></div>
 </div>
 
