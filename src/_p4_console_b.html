@@ -119,6 +119,14 @@
           <input id="castY" placeholder="Y（可为负）" inputmode="numeric">
         </div>
         <div class="hint" id="castHint" style="margin-top:8px">「原生全屏」需要窗口内一次点击；被浏览器拒绝时会自动退回「窗口铺满」，并按设置记住位置。</div>
+        <div style="border-top:1px solid var(--line);margin:12px 0 10px"></div>
+        <div class="row"><span class="lab">舞台屏（乐手/主唱）</span><span class="val" id="stageInfo" style="font-size:10px;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">跟随窗口所在屏</span></div>
+        <select id="stageScreen" style="margin-bottom:8px"><option value="auto">跟随窗口所在屏</option></select>
+        <div class="grid2">
+          <button class="btn sm" id="btnStageScan">刷新列表</button>
+          <button class="btn sm primary" id="btnStageOpen">打开舞台屏</button>
+        </div>
+        <div class="hint" style="margin-top:8px">舞台屏只显示当前行、下一行与到下一行的剩余时间，不带背景与动效，和观众屏互不影响。</div>
       </div>
 
       <div class="card">
@@ -131,9 +139,15 @@
           <button class="btn sm" id="btnEmbedTc">镶嵌时间码</button>
           <button class="btn sm" id="btnCopyTc">复制</button>
         </div>
+        <div class="grid2" style="margin-top:8px">
+          <button class="btn sm" id="btnCsv">导入 CSV</button>
+          <button class="btn sm" id="btnSrt">导出 SRT</button>
+        </div>
         <input type="file" id="projFile" accept=".json,application/json" style="display:none">
+        <input type="file" id="csvFile" accept=".csv,.tsv,.txt" style="display:none">
         <div class="hint" style="margin-top:9px">导出包含歌词、样式、歌单与全部时间码设置，换机或换浏览器后导入即可还原。</div>
         <div class="hint" style="margin-top:6px">「镶嵌时间码」把这份歌词的相对时间轴按当前 <span style="color:var(--acc)">anchor</span> 转成 <span style="color:var(--acc)">⌚时:分:秒:帧</span> 库文本，导出后可直接给 QLab / 外部提词器导入。</div>
+        <div class="hint" style="margin-top:6px">CSV 每行「起点,终点,歌词」或「起点,歌词」，起点支持 <span style="color:var(--acc)">mm:ss.xx</span> 或秒；SRT 按当前时间轴导出，可直接拖进剪辑软件。</div>
       </div>
     </div>
   </div>

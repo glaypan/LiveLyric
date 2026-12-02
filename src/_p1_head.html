@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LiveLyric v1.4.12 · 实时歌词同步系统</title>
+<title>LiveLyric v1.5.0 · 实时歌词同步系统</title>
 <style>
 :root{
   --bg:#0A1014; --bg2:#0D1418; --panel:#111A1E; --panel2:#172126;
@@ -157,3 +157,63 @@ input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;hei
 .sw.on::after{left:17px;background:var(--acc);box-shadow:0 0 10px rgba(59,227,198,.6)}
 
 .hint{font-size:10px;color:var(--mute);line-height:1.6;letter-spacing:.01em}
+
+/* ---- MIDI 遥控绑定表（v1.5.0）：一行一条，键名用等宽字，动作在右 ---- */
+.mibinds{display:flex;flex-direction:column;gap:6px;max-height:168px;overflow:auto}
+.mibind{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);
+  border-radius:7px;background:var(--field);font-size:11px}
+.mibind .k{font-family:var(--mono);color:var(--acc);flex:1;min-width:0;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.mibind .a{color:var(--dim);flex:none}
+.mibind button{color:var(--mute);font-size:12px;line-height:1;padding:2px 4px;border-radius:4px}
+.mibind button:hover{color:var(--red);background:var(--surface-h)}
+.btn.rec{border-color:rgba(255,92,108,.5);background:rgba(255,92,108,.12);color:#FFD9DD;
+  animation:learnPulse 1.2s ease-in-out infinite}
+@keyframes learnPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,92,108,.22)}50%{box-shadow:0 0 0 4px rgba(255,92,108,.10)}}
+
+/* ---- 舞台屏（v1.5.0）----
+   第三窗口：乐手 / 主唱看的监视屏。只给当前行、下一行与到下一行的剩余时间，
+   不铺背景、不走歌词动效 —— 台上要的是「一眼看清」而不是画面好看。 */
+#stageView{position:fixed;inset:0;z-index:9999;display:none;flex-direction:column;
+  padding:3.2vh 3.4vw 2.6vh;color:#EAF2F6;
+  background:radial-gradient(120% 90% at 50% 0%,#0B1519 0%,#050809 58%,#000 100%)}
+body.is-stage #stageView{display:flex}
+body.is-stage .app,body.is-stage .out,body.is-stage #toast{display:none}
+body.is-stage{background:#000}
+.sv-top{display:flex;align-items:flex-start;justify-content:space-between;gap:3vw;flex:none}
+.sv-song{min-width:0}
+.sv-song b{display:block;font-size:1.35vw;font-weight:600;letter-spacing:.02em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sv-song i{display:block;font-style:normal;font-size:.78vw;letter-spacing:.18em;
+  text-transform:uppercase;color:#6C7683;margin-top:.7vh}
+.sv-clock{text-align:right;flex:none}
+.sv-clock b{display:block;font-family:var(--mono);font-size:1.9vw;font-weight:500;
+  font-variant-numeric:tabular-nums;color:#DCE7EE}
+.sv-clock i{display:block;font-style:normal;font-family:var(--mono);font-size:.72vw;
+  letter-spacing:.16em;color:#5E6976;margin-top:.6vh}
+.sv-body{flex:1;display:flex;flex-direction:column;justify-content:center;gap:3.2vh;min-height:0}
+.sv-cur{font-size:5.2vw;font-weight:800;line-height:1.2;letter-spacing:.005em;
+  color:#FFFFFF;word-break:break-word}
+.sv-cur.dim{color:#4A525E}
+.sv-next{display:flex;align-items:baseline;gap:1.2vw;border-top:1px solid rgba(255,255,255,.10);
+  padding-top:2.2vh;min-width:0}
+.sv-next .lab{font-size:.74vw;letter-spacing:.2em;text-transform:uppercase;color:#5E6976;flex:none}
+.sv-next .txt{font-size:2.1vw;font-weight:600;line-height:1.35;color:#9FAAB6;min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sv-foot{display:flex;align-items:center;gap:2.2vw;flex:none}
+.sv-bar{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.10);overflow:hidden}
+.sv-bar i{display:block;height:100%;width:0;border-radius:2px;
+  background:linear-gradient(90deg,#1FAF9B,var(--acc));transition:width .12s linear}
+.sv-left{display:flex;align-items:baseline;gap:.7vw;flex:none;font-family:var(--mono)}
+.sv-left b{font-size:2.4vw;font-weight:600;font-variant-numeric:tabular-nums;color:var(--acc)}
+.sv-left b.warn{color:#FFB020}
+.sv-left span{font-size:.7vw;letter-spacing:.18em;text-transform:uppercase;color:#5E6976}
+.sv-hint{position:fixed;left:50%;bottom:2.4vh;transform:translateX(-50%);font-family:var(--mono);
+  font-size:11px;letter-spacing:.06em;color:#8C97A4;background:rgba(0,0,0,.6);
+  border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:7px 14px;
+  opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap;z-index:5}
+.sv-hint.on{opacity:1}
+@media (max-width:900px){
+  .sv-cur{font-size:7vw}.sv-next .txt{font-size:3.4vw}.sv-left b{font-size:4vw}
+  .sv-song b{font-size:2.6vw}.sv-clock b{font-size:3vw}
+}

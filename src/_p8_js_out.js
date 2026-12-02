@@ -478,6 +478,127 @@ const OutApp = {
   }
 };
 
+/* =====================================================================
+   舞台屏（v1.5.0）
+   第三窗口，给乐手 / 主唱：当前行 + 下一行 + 到下一行的剩余时间。
+   和观众屏共用总线，但故意不用背景、动效和歌词样式 —— 台上要的是「一眼看清」。
+   ===================================================================== */
+const StageApp = {
+  snap: { song: 0, tc: 0, running: false, locked: false, at: 0 },
+  _v: {},
+
+  init() {
+    Bus.listen(msg => this.onBus(msg));
+    Bus.send('hello', { from: 'stage' });
+    const loop = () => { this.lastRaf = Date.now(); this.frame(); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+    /* 后台节流兜底：舞台屏被切到后台时 rAF 会停，定时器接着刷 */
+    setInterval(() => { if (Date.now() - (this.lastRaf || 0) > 200) this.frame(); }, 120);
+    document.addEventListener('keydown', e => {
+      if (e.key === 'f' || e.key === 'F') this.enterFs();
+      if (e.key === 'Escape' && FS.isNative()) FS.exit();
+    });
+    this.frame();
+  },
+
+  now() {
+    if (!this.snap.running) return this.snap.song;
+    return this.snap.song + (Date.now() - this.snap.at) / 1000;
+  },
+  nowTc(song) { return this.snap.tc + (song - this.snap.song); },
+
+  onBus(msg) {
+    if (msg.type === 'clock') {
+      this.snap.song = msg.song || 0;
+      this.snap.tc = msg.tc || 0;
+      this.snap.running = !!msg.running;
+      this.snap.locked = !!msg.locked;
+      this.snap.at = msg.t || Date.now();
+    } else if (msg.type === 'state') {
+      if (msg.S) S = Object.assign({}, DEF_STATE, msg.S);
+      if (Array.isArray(msg.lines)) { LINES = msg.lines; META = msg.meta || META; this._v = {}; }
+    } else if (msg.type === 'lines') {
+      LINES = msg.lines || [];
+      META = msg.meta || META;
+      this._v = {};
+    }
+  },
+
+  setText(id, txt) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (this._v[id] === txt) return;
+    this._v[id] = txt;
+    el.textContent = txt;
+  },
+
+  frame() {
+    const t = this.now();
+    const tc = secToTc(this.nowTc(t), S.fps || 25);
+    const ext = S.src !== 'internal';
+    const st = !this.snap.running ? 'STANDBY' : (ext ? (this.snap.locked ? 'RUN · LOCK' : 'RUN · FREE') : 'RUN');
+    this.setText('svTc', tc);
+    this.setText('svState', st);
+    this.setText('svTitle', META.title || (LINES.length ? '未命名歌词' : '未载入歌词'));
+    const sub = [META.artist, (META.source && META.source !== META.title) ? META.source : ''].filter(Boolean).join(' · ');
+    this.setText('svMeta', sub || 'STAGE');
+
+    const idx = LINES.length ? indexAt(t) : -1;
+    const cur = idx >= 0 ? LINES[idx] : null;
+    const nxt = idx >= 0 ? (LINES[idx + 1] || null) : (LINES[0] || null);
+    this.setText('svCur', cur ? cur.text : (LINES.length ? '…' : '—'));
+    const curEl = document.getElementById('svCur');
+    if (curEl) {
+      const wantDim = !cur;
+      if (curEl.classList.contains('dim') !== wantDim) curEl.classList.toggle('dim', wantDim);
+    }
+    this.setText('svNext', nxt ? nxt.text : '—');
+
+    /* 剩余时间：有下一行就到下一行起点，末行给到本行结束 */
+    let left = 0, span = 0, p = 0;
+    if (cur) {
+      span = nxt ? Math.max(0.05, nxt.t - cur.t) : Math.max(0.05, cur.dur || 2.5);
+      left = nxt ? Math.max(0, nxt.t - t) : Math.max(0, cur.t + (cur.dur || 2.5) - t);
+      p = Math.min(1, Math.max(0, (t - cur.t) / span));
+    }
+    const leftTxt = !cur ? '--.-'
+      : left >= 60
+        ? Math.floor(left / 60) + ':' + pad2(Math.floor(left % 60))
+        : left.toFixed(1);
+    this.setText('svLeft', leftTxt);
+    const leftEl = document.getElementById('svLeft');
+    if (leftEl) {
+      /* 待命时剩余时间是静态读数，标黄会让人以为是告警；只在真跑起来且快到时才黄 */
+      const warn = !!cur && this.snap.running && left <= 5;
+      if (leftEl.classList.contains('warn') !== warn) leftEl.classList.toggle('warn', warn);
+    }
+    const bar = document.getElementById('svBar');
+    if (bar) {
+      const w = (p * 100).toFixed(1) + '%';
+      if (this._v.bar !== w) { this._v.bar = w; bar.style.width = w; }
+    }
+  },
+
+  async enterFs() {
+    if (FS.isNative()) { await FS.exit(); return; }
+    const ok = await FS.enter();
+    if (ok) return;
+    const filled = FS.fill();
+    this.hint(filled
+      ? '已铺满当前屏幕。要隐藏标题栏的真全屏：macOS 按 ⌃⌘F，Windows 按 F11'
+      : '此浏览器不允许脚本全屏：请按 ⌃⌘F（macOS）/ F11');
+  },
+
+  hint(text) {
+    const el = document.getElementById('svHint');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.add('on');
+    clearTimeout(this._hintT);
+    this._hintT = setTimeout(() => el.classList.remove('on'), 5200);
+  }
+};
+
 /* 控制台要能隔着窗口调用这个能力：顶层 const 不会挂到 window 上，必须显式暴露 */
 window.LyricOut = {
   fullscreen: () => OutApp.enterFullscreen('auto'),

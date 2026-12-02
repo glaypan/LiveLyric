@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LiveLyric v1.4.12 · 实时歌词同步系统</title>
+<title>LiveLyric v1.5.0 · 实时歌词同步系统</title>
 <style>
 :root{
   --bg:#0A1014; --bg2:#0D1418; --panel:#111A1E; --panel2:#172126;
@@ -157,6 +157,66 @@ input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;hei
 .sw.on::after{left:17px;background:var(--acc);box-shadow:0 0 10px rgba(59,227,198,.6)}
 
 .hint{font-size:10px;color:var(--mute);line-height:1.6;letter-spacing:.01em}
+
+/* ---- MIDI 遥控绑定表（v1.5.0）：一行一条，键名用等宽字，动作在右 ---- */
+.mibinds{display:flex;flex-direction:column;gap:6px;max-height:168px;overflow:auto}
+.mibind{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);
+  border-radius:7px;background:var(--field);font-size:11px}
+.mibind .k{font-family:var(--mono);color:var(--acc);flex:1;min-width:0;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.mibind .a{color:var(--dim);flex:none}
+.mibind button{color:var(--mute);font-size:12px;line-height:1;padding:2px 4px;border-radius:4px}
+.mibind button:hover{color:var(--red);background:var(--surface-h)}
+.btn.rec{border-color:rgba(255,92,108,.5);background:rgba(255,92,108,.12);color:#FFD9DD;
+  animation:learnPulse 1.2s ease-in-out infinite}
+@keyframes learnPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,92,108,.22)}50%{box-shadow:0 0 0 4px rgba(255,92,108,.10)}}
+
+/* ---- 舞台屏（v1.5.0）----
+   第三窗口：乐手 / 主唱看的监视屏。只给当前行、下一行与到下一行的剩余时间，
+   不铺背景、不走歌词动效 —— 台上要的是「一眼看清」而不是画面好看。 */
+#stageView{position:fixed;inset:0;z-index:9999;display:none;flex-direction:column;
+  padding:3.2vh 3.4vw 2.6vh;color:#EAF2F6;
+  background:radial-gradient(120% 90% at 50% 0%,#0B1519 0%,#050809 58%,#000 100%)}
+body.is-stage #stageView{display:flex}
+body.is-stage .app,body.is-stage .out,body.is-stage #toast{display:none}
+body.is-stage{background:#000}
+.sv-top{display:flex;align-items:flex-start;justify-content:space-between;gap:3vw;flex:none}
+.sv-song{min-width:0}
+.sv-song b{display:block;font-size:1.35vw;font-weight:600;letter-spacing:.02em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sv-song i{display:block;font-style:normal;font-size:.78vw;letter-spacing:.18em;
+  text-transform:uppercase;color:#6C7683;margin-top:.7vh}
+.sv-clock{text-align:right;flex:none}
+.sv-clock b{display:block;font-family:var(--mono);font-size:1.9vw;font-weight:500;
+  font-variant-numeric:tabular-nums;color:#DCE7EE}
+.sv-clock i{display:block;font-style:normal;font-family:var(--mono);font-size:.72vw;
+  letter-spacing:.16em;color:#5E6976;margin-top:.6vh}
+.sv-body{flex:1;display:flex;flex-direction:column;justify-content:center;gap:3.2vh;min-height:0}
+.sv-cur{font-size:5.2vw;font-weight:800;line-height:1.2;letter-spacing:.005em;
+  color:#FFFFFF;word-break:break-word}
+.sv-cur.dim{color:#4A525E}
+.sv-next{display:flex;align-items:baseline;gap:1.2vw;border-top:1px solid rgba(255,255,255,.10);
+  padding-top:2.2vh;min-width:0}
+.sv-next .lab{font-size:.74vw;letter-spacing:.2em;text-transform:uppercase;color:#5E6976;flex:none}
+.sv-next .txt{font-size:2.1vw;font-weight:600;line-height:1.35;color:#9FAAB6;min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sv-foot{display:flex;align-items:center;gap:2.2vw;flex:none}
+.sv-bar{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.10);overflow:hidden}
+.sv-bar i{display:block;height:100%;width:0;border-radius:2px;
+  background:linear-gradient(90deg,#1FAF9B,var(--acc));transition:width .12s linear}
+.sv-left{display:flex;align-items:baseline;gap:.7vw;flex:none;font-family:var(--mono)}
+.sv-left b{font-size:2.4vw;font-weight:600;font-variant-numeric:tabular-nums;color:var(--acc)}
+.sv-left b.warn{color:#FFB020}
+.sv-left span{font-size:.7vw;letter-spacing:.18em;text-transform:uppercase;color:#5E6976}
+.sv-hint{position:fixed;left:50%;bottom:2.4vh;transform:translateX(-50%);font-family:var(--mono);
+  font-size:11px;letter-spacing:.06em;color:#8C97A4;background:rgba(0,0,0,.6);
+  border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:7px 14px;
+  opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap;z-index:5}
+.sv-hint.on{opacity:1}
+@media (max-width:900px){
+  .sv-cur{font-size:7vw}.sv-next .txt{font-size:3.4vw}.sv-left b{font-size:4vw}
+  .sv-song b{font-size:2.6vw}.sv-clock b{font-size:3vw}
+}
 
 .lyricbar{display:flex;align-items:center;gap:8px;margin-bottom:10px}
 .lyricbar .title{font-size:15px;font-weight:600;letter-spacing:.01em;max-width:340px;overflow:hidden;
@@ -445,6 +505,11 @@ body.fs-on .outfs{display:none}
           <div class="row"><span class="lab">端口</span><span class="val" id="midiPort" style="font-size:10px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">未连接</span></div>
           <div class="row"><span class="lab">收到帧</span><span class="val" id="midiFrames">0</span></div>
           <div class="hint" style="margin-top:9px">QLab 添加 Timecode Cue（MTC）→ MIDI Patch 指向虚拟端口（macOS IAC Driver / Windows loopMIDI），此处连接同名端口。</div>
+          <div style="border-top:1px solid var(--line);margin:12px 0 10px"></div>
+          <div class="row"><span class="lab">MTC 输出（送出去）</span><span class="sw" id="swMtcOut"></span></div>
+          <select id="mtcOutPort" style="margin-bottom:8px"><option value="">默认输出端口</option></select>
+          <div class="row"><span class="lab">已发送</span><span class="val" id="mtcOutCount">0</span></div>
+          <div class="hint" style="margin-top:8px">按四分帧（QF）连续发送，起点补一帧整帧码；与上面的「接收」互不影响，可同时开。</div>
         </div>
 
         <div id="paneWs" class="hide">
@@ -456,6 +521,28 @@ body.fs-on .outfs{display:none}
           <div class="row"><span class="lab">状态</span><span class="val" id="wsState">未连接</span></div>
           <div class="hint" style="margin-top:9px">接收 JSON：{"tc":"01:00:00:00","fps":25} 或 {"song":12.4}。用于把 OSC 桥接成 WebSocket 后接入。</div>
         </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><h3>MIDI 遥控</h3><span class="tag" id="midiCtlTag">—</span></div>
+        <div class="row"><span class="lab">动作</span>
+          <select id="midiAction" style="width:132px">
+            <option value="go">GO / 暂停</option>
+            <option value="next">下一行</option>
+            <option value="prev">上一行</option>
+            <option value="clear">清屏</option>
+            <option value="cd">倒计时开始</option>
+          </select>
+        </div>
+        <div id="midiBinds" class="mibinds" style="margin-top:8px">
+          <div style="padding:12px 0;font-size:11px;color:var(--mute);text-align:center">还没有绑定</div>
+        </div>
+        <div class="grid2" style="margin-top:8px">
+          <button class="btn sm" id="btnMidiLearn">学习绑定</button>
+          <button class="btn sm" id="btnMidiReset">清空绑定</button>
+        </div>
+        <div class="row" style="margin-top:9px"><span class="lab">最近触发</span><span class="val" id="midiLast">—</span></div>
+        <div class="hint" style="margin-top:8px">点「学习绑定」，再踩一下脚踏 / 敲一下打击垫即绑定。note 与 CC 都收，<span style="color:var(--acc)">cc:64:on</span> 表示该 CC 值 ≥ 64 视作按下。</div>
       </div>
 
       <div class="card">
@@ -683,6 +770,14 @@ body.fs-on .outfs{display:none}
           <input id="castY" placeholder="Y（可为负）" inputmode="numeric">
         </div>
         <div class="hint" id="castHint" style="margin-top:8px">「原生全屏」需要窗口内一次点击；被浏览器拒绝时会自动退回「窗口铺满」，并按设置记住位置。</div>
+        <div style="border-top:1px solid var(--line);margin:12px 0 10px"></div>
+        <div class="row"><span class="lab">舞台屏（乐手/主唱）</span><span class="val" id="stageInfo" style="font-size:10px;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">跟随窗口所在屏</span></div>
+        <select id="stageScreen" style="margin-bottom:8px"><option value="auto">跟随窗口所在屏</option></select>
+        <div class="grid2">
+          <button class="btn sm" id="btnStageScan">刷新列表</button>
+          <button class="btn sm primary" id="btnStageOpen">打开舞台屏</button>
+        </div>
+        <div class="hint" style="margin-top:8px">舞台屏只显示当前行、下一行与到下一行的剩余时间，不带背景与动效，和观众屏互不影响。</div>
       </div>
 
       <div class="card">
@@ -695,9 +790,15 @@ body.fs-on .outfs{display:none}
           <button class="btn sm" id="btnEmbedTc">镶嵌时间码</button>
           <button class="btn sm" id="btnCopyTc">复制</button>
         </div>
+        <div class="grid2" style="margin-top:8px">
+          <button class="btn sm" id="btnCsv">导入 CSV</button>
+          <button class="btn sm" id="btnSrt">导出 SRT</button>
+        </div>
         <input type="file" id="projFile" accept=".json,application/json" style="display:none">
+        <input type="file" id="csvFile" accept=".csv,.tsv,.txt" style="display:none">
         <div class="hint" style="margin-top:9px">导出包含歌词、样式、歌单与全部时间码设置，换机或换浏览器后导入即可还原。</div>
         <div class="hint" style="margin-top:6px">「镶嵌时间码」把这份歌词的相对时间轴按当前 <span style="color:var(--acc)">anchor</span> 转成 <span style="color:var(--acc)">⌚时:分:秒:帧</span> 库文本，导出后可直接给 QLab / 外部提词器导入。</div>
+        <div class="hint" style="margin-top:6px">CSV 每行「起点,终点,歌词」或「起点,歌词」，起点支持 <span style="color:var(--acc)">mm:ss.xx</span> 或秒；SRT 按当前时间轴导出，可直接拖进剪辑软件。</div>
       </div>
     </div>
   </div>
@@ -748,6 +849,26 @@ body.fs-on .outfs{display:none}
   <div class="fshint" id="fsHint">本浏览器不允许脚本全屏：按 ⌃⌘F（macOS）或 F11</div>
 </div>
 
+<!-- 舞台屏（?mode=stage）：乐手 / 主唱看的监视屏。只有当前行、下一行、剩余时间 -->
+<div id="stageView">
+  <div class="sv-top">
+    <div class="sv-song"><b id="svTitle">未载入歌词</b><i id="svMeta">STAGE · 等待控制台</i></div>
+    <div class="sv-clock"><b id="svTc">00:00:00:00</b><i id="svState">STANDBY</i></div>
+  </div>
+  <div class="sv-body">
+    <div class="sv-cur" id="svCur">—</div>
+    <div class="sv-next">
+      <span class="lab">下一行</span>
+      <span class="txt" id="svNext">—</span>
+    </div>
+  </div>
+  <div class="sv-foot">
+    <div class="sv-bar"><i id="svBar"></i></div>
+    <div class="sv-left"><b id="svLeft">--.-</b><span>到下一行</span></div>
+  </div>
+  <div class="sv-hint" id="svHint"></div>
+</div>
+
 <div class="modal" id="modalPaste">
   <div class="box">
     <h4>粘贴歌词</h4>
@@ -765,19 +886,21 @@ body.fs-on .outfs{display:none}
     <div class="row" style="margin-bottom:12px"><span class="lab">服务</span>
       <span id="olState" style="font-size:12px;color:#8b96a8">检测中…</span>
     </div>
-    <div class="row"><span class="lab">来源</span>
-      <div class="seg" style="width:170px" id="olSrc">
-        <button data-ol="netease" class="on">网易云</button>
-        <button data-ol="qq">QQ音乐</button>
-      </div>
+    <div class="row"><span class="lab">来源</span></div>
+    <div class="grid2" id="olSrc" style="gap:6px">
+      <button class="chip on" data-ol="netease">网易云</button>
+      <button class="chip" data-ol="qq">QQ音乐</button>
+      <button class="chip" data-ol="lrc">LRCLIB</button>
+      <button class="chip" data-ol="amll">AMLL 逐字</button>
     </div>
+    <div class="row" style="margin-top:11px"><span class="lab">行级歌词自动补 AMLL 逐字</span><span class="sw on" id="swAmll"></span></div>
     <div class="row" style="margin-top:10px"><span class="lab">歌名 / 分享链接 / 歌曲 ID</span></div>
     <input id="olInput" placeholder="直接填歌名最快，例如：晴天">
     <div class="row" style="margin-top:10px"><span class="lab">自定义接口（可选）</span></div>
     <input id="olApi" placeholder="留空即使用内置服务">
     <div class="hint" style="margin-top:8px">
       内置服务随「启动 LiveLyric.bat」一起运行，同源直连，无需填地址。<br>
-      直接打开 html 文件时浏览器无法直连官方接口，可另填代理地址，`{kw}` / `{id}` 作占位。
+      LRCLIB 与 AMLL 走公网直取，不依赖内置服务；AMLL 需要歌曲 ID（数字为网易云，字母数字为 QQ）。
     </div>
     <div class="acts">
       <button class="btn ghost" data-close="modalOnline">取消</button>
@@ -827,12 +950,13 @@ body.fs-on .outfs{display:none}
 
 /* =====================================================================
    LiveLyric — 实时歌词同步系统
-   一个文件两副面孔：控制台 / 投屏输出（?mode=output）
+   一个文件三副面孔：控制台 / 投屏输出（?mode=output）/ 舞台屏（?mode=stage）
    ===================================================================== */
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const QS = new URLSearchParams(location.search);
 const IS_OUT = QS.get('mode') === 'output';
+const IS_STAGE = QS.get('mode') === 'stage';
 const pad2 = n => String(n).padStart(2, '0');
 
 /* ---------- 时间码 ---------- */
@@ -866,7 +990,7 @@ function tcToSec(tc, fps) {
 function msToSec(s) { const v = parseFloat(s); return isFinite(v) ? v / 1000 : 0; }
 
 /* ---------- 状态 ---------- */
-const APP_VER = '1.4.12';
+const APP_VER = '1.5.0';
 const DEF_STATE = {
   style: 'classic', bg: 'none', fs: 100, lh: 150, ratio: '16:9',
   fps: 25, offset: 0, smooth: true, showTc: false, cap: true,
@@ -903,7 +1027,17 @@ const DEF_STATE = {
     screen: 'auto', mode: 'auto', manual: false,
     manualX: '', manualY: '',
     autoOpen: false
-  }
+  },
+  /* MIDI 遥控（v1.5.0）：消息 → 动作，键形如 note:60 / cc:64:on。
+     只在控制台生效，输出层与舞台屏不碰 MIDI。 */
+  midiMap: {},
+  /* MTC 输出（v1.5.0）：把当前时间码按四分帧送出去，喂灯光台 / 录像 / 另一台提词器。
+     on 不入档，每次刷新都从关开始，避免后台默默占着端口。 */
+  mtcOut: { on: false, port: '' },
+  /* 舞台屏（v1.5.0）：第三窗口开在目标屏幕，显示当前行 / 下一行 / 剩余时间 */
+  stage: { screen: 'auto' },
+  /* 多源逐字（v1.5.0）：平台只给到行级时，按歌曲 ID 到 AMLL TTML 库补逐字 */
+  useAmll: true
 };
 let S = Object.assign({}, DEF_STATE);
 let LINES = [];
@@ -931,6 +1065,12 @@ function loadState() {
       if (S.offset !== bad) saveState();   // 直接把脏值修回存档，下次不必再夹
       /* 新字段用默认值补齐：老存档没有 cast / uiTheme，整体替换会丢键 */
       S.cast = Object.assign({}, DEF_STATE.cast, (d.S.cast || {}));
+      S.mtcOut = Object.assign({}, DEF_STATE.mtcOut, (d.S.mtcOut || {}));
+      S.stage = Object.assign({}, DEF_STATE.stage, (d.S.stage || {}));
+      /* 端口每次重开，不沿用上次的开关状态 */
+      S.mtcOut.on = false;
+      if (!S.midiMap || typeof S.midiMap !== 'object' || Array.isArray(S.midiMap)) S.midiMap = {};
+      S.useAmll = d.S.useAmll !== false;
       if (!['day', 'night', 'auto'].includes(S.uiTheme)) S.uiTheme = 'night';
     }
     if (Array.isArray(d.LINES)) LINES = d.LINES;
@@ -1000,6 +1140,7 @@ function parseLyric(raw) {
   if (/^\s*\{/.test(raw) && /"songs"\s*:/.test(raw)) return parseTcLib(raw);
   if (/<tt[\s>]/.test(raw) || /<p\s+[^>]*begin=/i.test(raw)) return parseTTML(raw);
   if (/\n\s*\d+\s*\n\s*\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}\s*-->/m.test('\n' + raw)) return parseSRT(raw);
+  if (looksCsv(raw)) return parseCSV(raw);
   if (/\[[0-9]{1,2}:[0-9]{2}/.test(raw) || /<\d{1,2}:\d{2}/.test(raw)) return parseLRC(raw);
   return parsePlain(raw);
 }
@@ -1208,6 +1349,94 @@ function parseSRT(raw) {
     out.push({ t: st, text: text, dur: Math.max(0.3, et - st) });
   }
   return dedupeSort(out);
+}
+
+/* ---------- CSV 导入（v1.5.0）----------
+   常见几种列形都收：起点,歌词 / 起点,终点,歌词 / 序号,起点,终点,歌词。
+   分隔符逗号或制表符；带引号的字段按 CSV 规则处理；起点支持 mm:ss.xx、hh:mm:ss.xx 或纯秒。
+   导出侧配套 buildSRT()，两边都按「秒」对齐，不碰 anchor。 */
+function csvSplit(line) {
+  const cells = [];
+  let cur = '', q = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (q) {
+      if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+      else if (c === '"') q = false;
+      else cur += c;
+    } else if (c === '"') q = true;
+    else if (c === ',' || c === '\t') { cells.push(cur); cur = ''; }
+    else cur += c;
+  }
+  cells.push(cur);
+  return cells.map(s => s.trim());
+}
+function csvTime(s) {
+  const v = String(s == null ? '' : s).trim();
+  if (!v) return null;
+  if (/^\d{1,2}:\d{2}(:\d{2})?([.,]\d{1,3})?$/.test(v)) return parseTimeStr(v.replace(',', '.'));
+  if (/^\d+(\.\d+)?$/.test(v)) return parseFloat(v);
+  return null;
+}
+function looksCsv(raw) {
+  const rows = String(raw || '').split('\n').map(s => s.trim()).filter(Boolean);
+  if (rows.length < 2) return false;
+  /* 有 LRC / SRT 的显式标记时不是 CSV，避免把带逗号的歌词行误判 */
+  if (/^\s*\[\d{1,3}:\d{2}/.test(rows[0]) || /-->/.test(raw)) return false;
+  let hit = 0;
+  const probe = rows.slice(0, 8);
+  for (const r of probe) {
+    const cells = csvSplit(r);
+    if (cells.length < 2) continue;
+    if (csvTime(cells[0]) !== null || csvTime(cells[1]) !== null) hit++;
+  }
+  return hit >= Math.min(2, probe.length) && hit >= 1;
+}
+function parseCSV(raw) {
+  const out = [];
+  const rows = String(raw || '').replace(/\r\n?/g, '\n').split('\n');
+  for (const row of rows) {
+    if (!row.trim()) continue;
+    const cells = csvSplit(row);
+    if (cells.length < 2) continue;
+    let ti = -1, ei = -1;
+    for (let i = 0; i < cells.length && i < 3; i++) {
+      if (csvTime(cells[i]) !== null) { if (ti < 0) ti = i; else if (ei < 0) ei = i; }
+    }
+    if (ti < 0) continue;                       // 表头或不带时间的行
+    const t = csvTime(cells[ti]);
+    const end = ei >= 0 ? csvTime(cells[ei]) : null;
+    const text = normLine(cells.filter((c, i) => i !== ti && i !== ei).join(' '));
+    if (!text || !isFinite(t)) continue;
+    const line = { t: Math.max(0, t), text: text };
+    if (end != null && end > t) line.dur = Math.max(0.2, end - t);
+    out.push(line);
+  }
+  return dedupeSort(out);
+}
+
+/* ---------- SRT 导出 ----------
+   时长优先用行自带的 dur；没有就用下一行起点，末行按字长估。 */
+function srtClock(sec) {
+  const v = Math.max(0, sec);
+  const ms = Math.round(v * 1000);
+  const msec = ms % 1000, s = Math.floor(ms / 1000);
+  const ss = s % 60, m = Math.floor(s / 60), mm = m % 60, hh = Math.floor(m / 60);
+  return pad2(hh) + ':' + pad2(mm) + ':' + pad2(ss) + ',' + String(msec).padStart(3, '0');
+}
+function buildSRT(lines) {
+  const a = lines || LINES;
+  const rows = [];
+  let n = 0;
+  for (let i = 0; i < a.length; i++) {
+    const l = a[i];
+    if (!l || !String(l.text || '').trim()) continue;
+    const st = Math.max(0, l.t || 0);
+    const span = (l.dur && l.dur > 0.05) ? l.dur : lineSpan(i, a);
+    const et = st + Math.max(0.25, span);
+    rows.push(++n + '\n' + srtClock(st) + ' --> ' + srtClock(et) + '\n' + String(l.text).trim() + '\n');
+  }
+  return rows.join('\n');
 }
 
 function parsePlain(raw) {
@@ -1648,27 +1877,79 @@ const Ltc = {
 };
 
 /* =====================================================================
+   MIDI 总线（v1.5.0）
+   一次授权同时服务「MTC 解码」与「遥控绑定」：端口热插拔时统一重挂回调，
+   避免两处各持一个 access 互相抢 onmidimessage。
+   ===================================================================== */
+/* MIDI 授权在少数浏览器 / 无人值守环境里会既不弹窗也不拒绝，Promise 一直悬着。
+   给个上限，失败信息说清该点哪里，别让开关卡在中间态。 */
+function midiWithTimeout(p, ms) {
+  return new Promise((res, rej) => {
+    const t = setTimeout(() => rej(new Error('MIDI 授权 ' + Math.round(ms / 1000) + ' 秒未响应：请在地址栏左侧允许「MIDI 设备」后重试')), ms);
+    p.then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); });
+  });
+}
+
+const MidiHub = {
+  acc: null, pending: null, ins: [], outs: [], ready: false, onPorts: null,
+
+  async ensure() {
+    if (!navigator.requestMIDIAccess) throw new Error('此浏览器不支持 Web MIDI（Chrome / Edge 可用）');
+    if (this.acc) return this.acc;
+    if (this.pending) return this.pending;
+    this.pending = midiWithTimeout(navigator.requestMIDIAccess({ sysex: true }), 10000)
+      .then(acc => {
+        this.acc = acc;
+        this.pending = null;
+        acc.onstatechange = () => this.bind();
+        this.bind();
+        return acc;
+      }, e => { this.pending = null; throw e; });
+    return this.pending;
+  },
+
+  bind() {
+    if (!this.acc) return;
+    this.ins = Array.from(this.acc.inputs.values());
+    this.outs = Array.from(this.acc.outputs.values());
+    this.ins.forEach(i => { i.onmidimessage = ev => this.onMsg(ev.data, i.name); });
+    this.ready = true;
+    if (typeof this.onPorts === 'function') { try { this.onPorts(); } catch (e) { } }
+  },
+
+  /* 同一条消息既可能是 MTC 四分帧，也可能是遥控 note/CC，两边都过一遍 */
+  onMsg(d, port) {
+    if (!d || !d.length) return;
+    if (Mtc.enabled) Mtc.onMsg(d);
+    MidiCtl.handle(d, port);
+  }
+};
+
+/* =====================================================================
    MTC 解码（Web MIDI，quarter frame）
    ===================================================================== */
 const Mtc = {
   access: null, input: null, nib: new Array(8).fill(null),
-  frames: 0, portName: '', lastSec: null,
+  frames: 0, portName: '', lastSec: null, enabled: false,
 
   supported() { return !!navigator.requestMIDIAccess; },
 
-  async connect() {
-    if (!navigator.requestMIDIAccess) throw new Error('此浏览器不支持 Web MIDI');
-    this.access = await navigator.requestMIDIAccess({ sysex: true });
-    const inputs = Array.from(this.access.inputs.values());
+  /* portId 可选：不传沿用第一个输入端口（旧行为） */
+  async connect(portId) {
+    const acc = await MidiHub.ensure();
+    const inputs = Array.from(acc.inputs.values());
     if (!inputs.length) throw new Error('未找到 MIDI 输入端口');
-    const inp = inputs[0];
+    const inp = (portId && inputs.find(i => i.id === portId)) || inputs[0];
     this.input = inp;
+    this.enabled = true;
     this.portName = inp.name;
-    inp.onmidimessage = ev => this.onMsg(ev.data);
+    this.nib.fill(null);
+    this.lastSec = null;
     return inp.name;
   },
+  /* 只停解码，不断开端口：同一端口还要给遥控用 */
   disconnect() {
-    if (this.input) this.input.onmidimessage = null;
+    this.enabled = false;
     this.input = null; this.portName = ''; this.nib.fill(null);
   },
   onMsg(d) {
@@ -1700,6 +1981,132 @@ const Mtc = {
     this.lastSec = sec;
     this.frames++;
     Clock.feed(sec);
+  }
+};
+
+/* =====================================================================
+   MIDI 遥控（v1.5.0）
+   脚踏、打击垫、调音台 User 键都归这里：note 用音符号，CC 用「号:on|off」。
+   Learn 只认「按下」那一下（note on / CC ≥ 64），松开不参与，避免一次踩踏板绑两条。
+   ===================================================================== */
+const MidiCtl = {
+  learn: null, lastKey: '', onBind: null, onFire: null, onCd: null,
+
+  keyOf(d) {
+    const st = d[0] & 0xF0;
+    if (st === 0x90) return 'note:' + d[1];
+    if (st === 0x80) return 'note:' + d[1];
+    if (st === 0xB0) return 'cc:' + d[1] + ':' + (d[2] >= 64 ? 'on' : 'off');
+    return '';
+  },
+  isPress(d) {
+    const st = d[0] & 0xF0;
+    if (st === 0x90) return d[2] > 0;
+    if (st === 0xB0) return d[2] >= 64;
+    return false;
+  },
+
+  handle(d, port) {
+    if (!d || !d.length) return;
+    const k = this.keyOf(d);
+    if (!k) return;
+    if (this.learn) {
+      if (!this.isPress(d)) return;
+      S.midiMap[k] = this.learn;
+      const act = this.learn;
+      this.learn = null;
+      this.lastKey = k;
+      saveState();
+      if (typeof this.onBind === 'function') this.onBind(k, act, port);
+      return;
+    }
+    if (!this.isPress(d)) return;
+    const act = (S.midiMap || {})[k];
+    if (!act) return;
+    this.lastKey = k;
+    this.fire(act);
+  },
+
+  fire(act) {
+    try {
+      if (act === 'go') Transport.go();
+      else if (act === 'next') Transport.next();
+      else if (act === 'prev') Transport.prev();
+      else if (act === 'clear') Transport.clear();
+      else if (act === 'cd' && typeof this.onCd === 'function') this.onCd();
+    } catch (e) { /* 遥控不能把主循环带崩 */ }
+    if (typeof this.onFire === 'function') this.onFire(act);
+  }
+};
+
+/* =====================================================================
+   MTC 输出（v1.5.0）
+   与输入对称：按四分帧把 Clock 的时间码送出去，起点补一帧整帧码。
+   每 4ms 校一次「应发的四分帧序号」，只在序号变化时发一条 —— 定时器抖动不会累积成漂移。
+   ===================================================================== */
+const MtcOut = {
+  on: false, port: null, portName: '', qf: -1, timer: 0, sent: 0, lastErr: '', lastRun: false,
+
+  async start(portId) {
+    const acc = await MidiHub.ensure();
+    const outs = Array.from(acc.outputs.values());
+    if (!outs.length) throw new Error('未找到 MIDI 输出端口（先建一个虚拟端口，如 loopMIDI / IAC）');
+    const out = (portId && outs.find(o => o.id === portId)) || outs[0];
+    if (!out) throw new Error('选择的输出端口已不存在');
+    this.stop();
+    this.port = out;
+    this.portName = out.name;
+    this.on = true;
+    this.qf = -1;
+    this.sent = 0;
+    this.lastRun = false;
+    this.fullFrame();
+    this.timer = setInterval(() => this.tick(), 4);
+    return out.name;
+  },
+  stop() {
+    this.on = false;
+    if (this.timer) { clearInterval(this.timer); this.timer = 0; }
+    this.port = null;
+    this.portName = '';
+    this.qf = -1;
+  },
+  send(bytes) {
+    if (!this.port) return;
+    try { this.port.send(bytes); }
+    catch (e) { this.lastErr = (e && e.message) || String(e); }
+  },
+  /* 时间码 → 时/分/秒/帧（24h 回绕） */
+  parts(tc) {
+    const fps = S.fps || 25;
+    const total = Math.floor((tc || 0) * fps + 1e-6);
+    const ff = total % fps;
+    const s = Math.floor(total / fps);
+    return { hh: Math.floor(s / 3600) % 24, mm: Math.floor(s / 60) % 60, ss: s % 60, ff: ff, qi: Math.floor((tc || 0) * fps * 4 + 1e-6) };
+  },
+  fullFrame() {
+    const p = this.parts(Clock.nowTc());
+    this.send([0xF0, 0x7F, 0x7F, 0x01, 0x01, p.hh, p.mm, p.ss, p.ff, 0xF7]);
+  },
+  tick() {
+    if (!this.on || !this.port) return;
+    const p = this.parts(Clock.nowTc());
+    /* 运行状态翻转时补一帧整帧码，接收端能立刻重新对齐，不必等下一个整秒 */
+    if (Clock.running !== this.lastRun) { this.lastRun = Clock.running; this.fullFrame(); this.qf = p.qi; return; }
+    if (p.qi === this.qf) return;
+    this.qf = p.qi;
+    const type = ((p.qi % 8) + 8) % 8;
+    let val;
+    if (type === 0) val = p.ff & 15;
+    else if (type === 1) val = (p.ff >> 4) & 3;
+    else if (type === 2) val = p.ss & 15;
+    else if (type === 3) val = (p.ss >> 4) & 7;
+    else if (type === 4) val = p.mm & 15;
+    else if (type === 5) val = (p.mm >> 4) & 7;
+    else if (type === 6) val = p.hh & 15;
+    else val = (p.hh >> 4) & 3;
+    this.send([0xF1, (type << 4) | val]);
+    this.sent++;
   }
 };
 
@@ -2306,6 +2713,127 @@ const OutApp = {
   }
 };
 
+/* =====================================================================
+   舞台屏（v1.5.0）
+   第三窗口，给乐手 / 主唱：当前行 + 下一行 + 到下一行的剩余时间。
+   和观众屏共用总线，但故意不用背景、动效和歌词样式 —— 台上要的是「一眼看清」。
+   ===================================================================== */
+const StageApp = {
+  snap: { song: 0, tc: 0, running: false, locked: false, at: 0 },
+  _v: {},
+
+  init() {
+    Bus.listen(msg => this.onBus(msg));
+    Bus.send('hello', { from: 'stage' });
+    const loop = () => { this.lastRaf = Date.now(); this.frame(); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+    /* 后台节流兜底：舞台屏被切到后台时 rAF 会停，定时器接着刷 */
+    setInterval(() => { if (Date.now() - (this.lastRaf || 0) > 200) this.frame(); }, 120);
+    document.addEventListener('keydown', e => {
+      if (e.key === 'f' || e.key === 'F') this.enterFs();
+      if (e.key === 'Escape' && FS.isNative()) FS.exit();
+    });
+    this.frame();
+  },
+
+  now() {
+    if (!this.snap.running) return this.snap.song;
+    return this.snap.song + (Date.now() - this.snap.at) / 1000;
+  },
+  nowTc(song) { return this.snap.tc + (song - this.snap.song); },
+
+  onBus(msg) {
+    if (msg.type === 'clock') {
+      this.snap.song = msg.song || 0;
+      this.snap.tc = msg.tc || 0;
+      this.snap.running = !!msg.running;
+      this.snap.locked = !!msg.locked;
+      this.snap.at = msg.t || Date.now();
+    } else if (msg.type === 'state') {
+      if (msg.S) S = Object.assign({}, DEF_STATE, msg.S);
+      if (Array.isArray(msg.lines)) { LINES = msg.lines; META = msg.meta || META; this._v = {}; }
+    } else if (msg.type === 'lines') {
+      LINES = msg.lines || [];
+      META = msg.meta || META;
+      this._v = {};
+    }
+  },
+
+  setText(id, txt) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (this._v[id] === txt) return;
+    this._v[id] = txt;
+    el.textContent = txt;
+  },
+
+  frame() {
+    const t = this.now();
+    const tc = secToTc(this.nowTc(t), S.fps || 25);
+    const ext = S.src !== 'internal';
+    const st = !this.snap.running ? 'STANDBY' : (ext ? (this.snap.locked ? 'RUN · LOCK' : 'RUN · FREE') : 'RUN');
+    this.setText('svTc', tc);
+    this.setText('svState', st);
+    this.setText('svTitle', META.title || (LINES.length ? '未命名歌词' : '未载入歌词'));
+    const sub = [META.artist, (META.source && META.source !== META.title) ? META.source : ''].filter(Boolean).join(' · ');
+    this.setText('svMeta', sub || 'STAGE');
+
+    const idx = LINES.length ? indexAt(t) : -1;
+    const cur = idx >= 0 ? LINES[idx] : null;
+    const nxt = idx >= 0 ? (LINES[idx + 1] || null) : (LINES[0] || null);
+    this.setText('svCur', cur ? cur.text : (LINES.length ? '…' : '—'));
+    const curEl = document.getElementById('svCur');
+    if (curEl) {
+      const wantDim = !cur;
+      if (curEl.classList.contains('dim') !== wantDim) curEl.classList.toggle('dim', wantDim);
+    }
+    this.setText('svNext', nxt ? nxt.text : '—');
+
+    /* 剩余时间：有下一行就到下一行起点，末行给到本行结束 */
+    let left = 0, span = 0, p = 0;
+    if (cur) {
+      span = nxt ? Math.max(0.05, nxt.t - cur.t) : Math.max(0.05, cur.dur || 2.5);
+      left = nxt ? Math.max(0, nxt.t - t) : Math.max(0, cur.t + (cur.dur || 2.5) - t);
+      p = Math.min(1, Math.max(0, (t - cur.t) / span));
+    }
+    const leftTxt = !cur ? '--.-'
+      : left >= 60
+        ? Math.floor(left / 60) + ':' + pad2(Math.floor(left % 60))
+        : left.toFixed(1);
+    this.setText('svLeft', leftTxt);
+    const leftEl = document.getElementById('svLeft');
+    if (leftEl) {
+      /* 待命时剩余时间是静态读数，标黄会让人以为是告警；只在真跑起来且快到时才黄 */
+      const warn = !!cur && this.snap.running && left <= 5;
+      if (leftEl.classList.contains('warn') !== warn) leftEl.classList.toggle('warn', warn);
+    }
+    const bar = document.getElementById('svBar');
+    if (bar) {
+      const w = (p * 100).toFixed(1) + '%';
+      if (this._v.bar !== w) { this._v.bar = w; bar.style.width = w; }
+    }
+  },
+
+  async enterFs() {
+    if (FS.isNative()) { await FS.exit(); return; }
+    const ok = await FS.enter();
+    if (ok) return;
+    const filled = FS.fill();
+    this.hint(filled
+      ? '已铺满当前屏幕。要隐藏标题栏的真全屏：macOS 按 ⌃⌘F，Windows 按 F11'
+      : '此浏览器不允许脚本全屏：请按 ⌃⌘F（macOS）/ F11');
+  },
+
+  hint(text) {
+    const el = document.getElementById('svHint');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.add('on');
+    clearTimeout(this._hintT);
+    this._hintT = setTimeout(() => el.classList.remove('on'), 5200);
+  }
+};
+
 /* 控制台要能隔着窗口调用这个能力：顶层 const 不会挂到 window 上，必须显式暴露 */
 window.LyricOut = {
   fullscreen: () => OutApp.enterFullscreen('auto'),
@@ -2647,6 +3175,9 @@ const UI = {
       if (led) this._a(led, 'class', 'led' + (Clock.locked || S.src === 'internal' ? ' live' : (Clock.running ? ' warn' : '')));
       this.highlight(now);
       this.sync();
+      /* MIDI 收发计数：这两个读数只在真用 MIDI 时才动，写前比对省掉每帧重排 */
+      if (Mtc.frames) this._t($('#midiFrames'), Mtc.frames + '');
+      if (MtcOut.on) this._t($('#mtcOutCount'), MtcOut.sent + '');
       if (S.src === 'ltc' && Ltc.running) {
         const pct = Math.min(100, Ltc.level * 220);
         const meter = $('#ltcMeter');
@@ -2779,6 +3310,28 @@ const Cast = {
     const known = cur === 'auto' || cur === 'manual' || this.screens().some(s => s.label === cur);
     sel.value = known ? cur : 'auto';
     if (!known) S.cast.screen = 'auto';
+    this.renderStageSelect();
+  },
+
+  /* 舞台屏有自己的目标屏幕：观众屏常在主屏、舞台屏在返送位，两者不该绑在一起 */
+  renderStageSelect() {
+    const sel = $('#stageScreen');
+    if (!sel) return;
+    const cur = (S.stage && S.stage.screen) || 'auto';
+    sel.innerHTML = '';
+    const add = (val, text) => {
+      const o = document.createElement('option');
+      o.value = val; o.textContent = text;
+      sel.appendChild(o);
+    };
+    add('auto', '跟随窗口所在屏');
+    this.screens().forEach((s, i) => {
+      add(s.label || ('screen' + i),
+        (s.isPrimary ? '主屏' : '副屏') + ' ' + (i + 1) + ' · ' + Math.round(s.width) + '×' + Math.round(s.height));
+    });
+    const known = cur === 'auto' || this.screens().some(s => s.label === cur);
+    sel.value = known ? cur : 'auto';
+    if (!known) S.stage.screen = 'auto';
   },
 
   syncUI() {
@@ -2790,6 +3343,14 @@ const Cast = {
         const s = this.screens().find(x => x.label === c.screen);
         info.textContent = s ? ((s.isPrimary ? '主屏' : '副屏') + ' · ' + Math.round(s.width) + '×' + Math.round(s.height)) : '已保存的屏幕';
       } else info.textContent = '跟随窗口所在屏';
+    }
+    const si = $('#stageInfo');
+    if (si) {
+      const sv = (S.stage && S.stage.screen) || 'auto';
+      const s2 = sv !== 'auto' ? this.screens().find(x => x.label === sv) : null;
+      si.textContent = s2
+        ? ((s2.isPrimary ? '主屏' : '副屏') + ' · ' + Math.round(s2.width) + '×' + Math.round(s2.height))
+        : '跟随窗口所在屏';
     }
     const sw = $('#swCastManual');
     if (sw) sw.classList.toggle('on', !!c.manual);
@@ -2816,20 +3377,20 @@ const Cast = {
     }
   },
 
-  /* 目标窗口的屏幕矩形；拿不到就用当前窗口所在屏 */
-  targetRect() {
+  /* 目标屏幕矩形；val 为 'auto' | 'manual' | 屏幕 label */
+  rectFor(val) {
     const scr = window.screen || {};
     const c = S.cast || {};
     let left = Number.isFinite(scr.availLeft) ? scr.availLeft : 0;
     let top = Number.isFinite(scr.availTop) ? scr.availTop : 0;
     let width = scr.availWidth || scr.width || 1280;
     let height = scr.availHeight || scr.height || 720;
-    if (c.manual || c.screen === 'manual') {
+    if (val === 'manual') {
       const x = parseInt(c.manualX, 10), y = parseInt(c.manualY, 10);
       if (Number.isFinite(x)) left = x;
       if (Number.isFinite(y)) top = y;
-    } else if (c.screen && c.screen !== 'auto') {
-      const s = this.screens().find(x => x.label === c.screen);
+    } else if (val && val !== 'auto') {
+      const s = this.screens().find(x => x.label === val);
       if (s) {
         left = Number.isFinite(s.availLeft) ? s.availLeft : s.left;
         top = Number.isFinite(s.availTop) ? s.availTop : s.top;
@@ -2838,6 +3399,11 @@ const Cast = {
       }
     }
     return { left: Math.round(left), top: Math.round(top), width: Math.round(width), height: Math.round(height) };
+  },
+
+  targetRect() {
+    const c = S.cast || {};
+    return this.rectFor(c.manual ? 'manual' : (c.screen || 'auto'));
   },
 
   open(cast) {
@@ -2865,6 +3431,27 @@ const Cast = {
     const w = this.open(true);
     if (!w) return;
     toast('已按设置送到目标屏幕；若仍带浏览器边框，在输出窗按 F 或点右侧 ⛶ 即真全屏');
+  },
+
+  /* 舞台屏：独立窗口 + 独立目标屏，窗口名固定，重复点只会复用同一个窗口 */
+  openStage() {
+    const u = new URL(location.href);
+    ['mode', 'cast', 'fs', 'full', 'debug', 'r', 'opt'].forEach(k => u.searchParams.delete(k));
+    u.searchParams.set('mode', 'stage');
+    u.searchParams.set('full', '1');
+    const r = this.rectFor((S.stage && S.stage.screen) || 'auto');
+    const feats = 'popup=yes,width=' + r.width + ',height=' + r.height + ',left=' + r.left + ',top=' + r.top;
+    const w = window.open(u.toString(), 'livelyric_stage', feats);
+    if (!w) { toast('弹窗被拦截，请允许此站点弹出窗口'); return null; }
+    this.stageWin = w;
+    const place = () => {
+      try { w.moveTo(r.left, r.top); w.resizeTo(Math.max(320, r.width), Math.max(240, r.height)); } catch (e) { }
+    };
+    setTimeout(place, 80);
+    setTimeout(place, 700);
+    const push = () => { Bus.send('state', UI.payload()); Bus.send('lines', { lines: LINES, meta: META }); };
+    [0, 300, 1000].forEach(d => setTimeout(push, d));
+    return w;
   },
 
   monitor() {
@@ -2904,6 +3491,7 @@ const ConsoleApp = {
     setInterval(() => UI.watchdog(), 100);
     Bus.listen(msg => {
       if (msg.type === 'hello' && msg.from === 'output') this.onOutputConnected();
+      else if (msg.type === 'hello' && msg.from === 'stage') this.onStageConnected();
       /* 输出层进全屏失败会回报：控制台给出可执行的手势指引，而不是静默 */
       else if (msg.type === 'fs' && msg.ok === 0) {
         toast('浏览器拒绝脚本全屏，已改为窗口铺满；真全屏请在输出窗口按 ⌃⌘F（macOS）/ F11');
@@ -2929,6 +3517,12 @@ const ConsoleApp = {
     $('#monTag').textContent = 'ONLINE';
     $('#monTag').className = 'tag ok';
     /* 全量推送一次，保证输出窗口拿到当前歌词与样式 */
+    Bus.send('state', UI.payload());
+    setTimeout(() => Bus.send('lines', { lines: LINES, meta: META }), 60);
+    setTimeout(() => Bus.send('state', UI.payload()), 140);
+  },
+
+  onStageConnected() {
     Bus.send('state', UI.payload());
     setTimeout(() => Bus.send('lines', { lines: LINES, meta: META }), 60);
     setTimeout(() => Bus.send('state', UI.payload()), 140);
@@ -3095,15 +3689,81 @@ const ConsoleApp = {
     };
     $('#btnLtcStop').onclick = () => { Ltc.stop(); toast('LTC 已停止'); };
 
-    /* --- MTC --- */
+    /* --- MTC 输入 / MTC 输出 / MIDI 遥控（v1.5.0）--- */
+    MidiHub.onPorts = () => { this.refreshMidiPorts(); renderMidiBinds(); };
+    this.refreshMidiPorts();
+    renderMidiBinds();
+
     $('#btnMidi').onclick = async () => {
       try {
         const name = await Mtc.connect();
         $('#midiPort').textContent = name;
+        this.refreshMidiPorts();
         toast('MIDI 已连接：' + name);
       } catch (e) { toast('MIDI 连接失败：' + e.message); }
     };
     $('#btnMidiOff').onclick = () => { Mtc.disconnect(); $('#midiPort').textContent = '未连接'; };
+
+    if ($('#swMtcOut')) $('#swMtcOut').onclick = async () => {
+      const el = $('#swMtcOut');
+      if (MtcOut.on) {
+        MtcOut.stop();
+        el.classList.remove('on');
+        saveState();
+        return toast('MTC 输出已停止');
+      }
+      try {
+        const sel = $('#mtcOutPort');
+        const name = await MtcOut.start(sel ? sel.value : '');
+        if (sel && !sel.value && MtcOut.port) sel.value = MtcOut.port.id;
+        if (sel) S.mtcOut.port = sel.value || name;
+        el.classList.add('on');
+        saveState();
+        toast('MTC 正在发送：' + name);
+      } catch (e) {
+        el.classList.remove('on');
+        toast('MTC 输出失败：' + e.message);
+      }
+    };
+    if ($('#mtcOutPort')) $('#mtcOutPort').onchange = () => {
+      S.mtcOut.port = $('#mtcOutPort').value;
+      saveState();
+      /* 换端口要重开：已打开的流不会跟着换 */
+      if (MtcOut.on) {
+        MtcOut.stop();
+        $('#swMtcOut').classList.remove('on');
+        toast('输出端口已改，重新打开「MTC 输出」');
+      }
+    };
+
+    MidiCtl.onBind = () => renderMidiBinds();
+    MidiCtl.onFire = act => { if ($('#midiLast')) $('#midiLast').textContent = (MIDI_ACTION_LABEL[act] || act); };
+    MidiCtl.onCd = () => { if ($('#btnCdStart')) $('#btnCdStart').click(); };
+    $('#btnMidiLearn').onclick = async () => {
+      const btn = $('#btnMidiLearn');
+      try { await MidiHub.ensure(); }
+      catch (e) { return toast('MIDI 不可用：' + e.message); }
+      const act = $('#midiAction') ? $('#midiAction').value : 'go';
+      MidiCtl.learn = act;
+      btn.classList.add('rec');
+      btn.textContent = '等待消息…';
+      const done = () => { btn.classList.remove('rec'); btn.textContent = '学习绑定'; };
+      MidiCtl.onBind = (k) => {
+        done();
+        renderMidiBinds();
+        toast('已绑定 ' + k + ' → ' + (MIDI_ACTION_LABEL[act] || act));
+      };
+      setTimeout(() => {
+        if (MidiCtl.learn === act) { MidiCtl.learn = null; done(); toast('没有收到 MIDI 消息：确认端口已连接'); }
+      }, 15000);
+    };
+    $('#btnMidiReset').onclick = () => {
+      if (!Object.keys(S.midiMap || {}).length) return toast('还没有绑定');
+      S.midiMap = {};
+      saveState();
+      renderMidiBinds();
+      toast('绑定已清空');
+    };
 
     /* --- WS --- */
     $('#btnWs').onclick = () => {
@@ -3174,6 +3834,7 @@ const ConsoleApp = {
     sw('#swSmooth', 'smooth');
     sw('#swShowTc', 'showTc');
     sw('#swCap', 'cap', () => { UI.renderList(); });
+    sw('#swAmll', 'useAmll');
     /* 这两个只改 frame 上的类名，重跑 applyStyle 即可，不必重建歌词 DOM */
     sw('#swFade', 'fade', () => { Renderer.applyStyle(); });
     sw('#swFocus', 'focus', () => { Renderer.applyStyle(); });
@@ -3315,6 +3976,44 @@ const ConsoleApp = {
         toast('工程已导入：' + LINES.length + ' 行 · 歌单 ' + (S.setlist || []).length + ' 首');
       };
       r.readAsText(f, 'utf-8');
+    };
+
+    /* --- CSV 导入 / SRT 导出（v1.5.0）--- */
+    $('#btnCsv').onclick = () => $('#csvFile').click();
+    $('#csvFile').onchange = ev => {
+      const f = ev.target.files[0];
+      ev.target.value = '';
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        const rows = parseCSV(String(r.result));
+        if (!rows.length) return toast('CSV 里没找到「起点,歌词」这样的行');
+        LINES = rows;
+        META = {
+          title: f.name.replace(/\.(csv|tsv|txt)$/i, '') || META.title,
+          artist: META.artist || '',
+          source: 'CSV · ' + f.name
+        };
+        _slotCache = null; _cueRows = null;
+        saveState();
+        UI.renderList(); UI.sync();
+        Bus.send('lines', { lines: LINES, meta: META });
+        Bus.send('state', UI.payload());
+        toast('CSV 已载入 ' + LINES.length + ' 行');
+      };
+      r.readAsText(f, 'utf-8');
+    };
+    $('#btnSrt').onclick = () => {
+      const txt = buildSRT(LINES);
+      if (!txt) return toast('先载入带时间轴的歌词');
+      const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = String(META.title || 'lyric').replace(/[\\/:*?"<>|]/g, '_') + '.srt';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 3000);
+      toast('已导出 SRT：' + LINES.length + ' 条');
     };
 
     /* --- styles --- */
@@ -3576,6 +4275,30 @@ const ConsoleApp = {
     };
     if ($('#btnCastOpen')) $('#btnCastOpen').onclick = () => Cast.apply();
 
+    /* --- 舞台屏（v1.5.0）--- */
+    if ($('#stageScreen')) $('#stageScreen').onchange = ev => {
+      S.stage.screen = ev.target.value;
+      saveState();
+      Cast.syncUI();
+    };
+    if ($('#btnStageScan')) $('#btnStageScan').onclick = async () => {
+      const btn = $('#btnStageScan');
+      const old = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '检测中…';
+      const r = await Cast.scan();
+      btn.disabled = false;
+      btn.textContent = old;
+      if (r.ok) toast('已检测到 ' + r.n + ' 块屏幕');
+      else if (r.why === 'unsupported') toast('此浏览器不提供屏幕列表：把舞台屏窗口拖到副屏后按 F 全屏');
+      else if (r.why === 'timeout') toast('等待屏幕授权超时：请在浏览器弹出的授权提示里允许「查看屏幕信息」');
+      else toast('未获得屏幕信息授权：可在浏览器站点设置里放开「窗口管理」权限');
+    };
+    if ($('#btnStageOpen')) $('#btnStageOpen').onclick = () => {
+      const w = Cast.openStage();
+      if (w) toast('舞台屏已打开：窗口内按 F 可全屏');
+    };
+
     /* --- output --- */
     $('#btnOutput').onclick = () => { Cast.open(false); };
     $('#btnFullscreen').onclick = () => {
@@ -3612,6 +4335,25 @@ const ConsoleApp = {
       });
       sel.value = cur;
     }).catch(() => { });
+  },
+
+  /* MIDI 输出端口列表：热插拔后由 MidiHub.onPorts 回调重刷 */
+  refreshMidiPorts() {
+    const sel = $('#mtcOutPort');
+    if (!sel) return;
+    const cur = S.mtcOut.port || sel.value || '';
+    sel.innerHTML = '';
+    const head = document.createElement('option');
+    head.value = '';
+    head.textContent = (MidiHub.outs || []).length ? '默认输出端口' : '无输出端口（先授权 MIDI）';
+    sel.appendChild(head);
+    (MidiHub.outs || []).forEach(o => {
+      const o2 = document.createElement('option');
+      o2.value = o.id;
+      o2.textContent = o.name || '输出';
+      sel.appendChild(o2);
+    });
+    if (cur && Array.from(sel.options).some(x => x.value === cur)) sel.value = cur;
   },
 
   loadText(raw, name) {
@@ -3655,17 +4397,11 @@ const ConsoleApp = {
     return null;
   },
 
-  async fetchOnline() {
-    const src = ($('#olSrc .on') || {}).dataset ? $('#olSrc .on').dataset.ol : 'netease';
-    const raw = $('#olInput').value.trim();
-    if (!raw) return toast('请填写歌名、分享链接或歌曲 ID');
-    const api = $('#olApi').value.trim();
-    S.api = api;
-    saveState();
-    const p = parseSongInput(raw);
-    const ckey = cacheKeyOf(src, p);
+  /* ---------- 多源取词（v1.5.0）----------
+     平台源仍走内置服务；LRCLIB 与 AMLL 是公网直取（两家都给 CORS），
+     没有内置服务时也能用。AMLL 只用来「补逐字」，行级结果不动。 */
+  async fetchPlatform(src, p, raw, base, api) {
     const list = [];
-    const base = await this.probeBuiltin();
     if (base) {
       const q = (p.id && !p.kw) ? 'id=' + encodeURIComponent(p.id) : 'kw=' + encodeURIComponent(p.kw || p.id);
       list.push(base + '/lyric?' + q + '&src=' + src);
@@ -3673,17 +4409,7 @@ const ConsoleApp = {
     if (api) {
       list.push(api.replace('{id}', encodeURIComponent(p.id || raw)).replace('{kw}', encodeURIComponent(p.kw || raw)));
     }
-
-    /* 服务不可用：直接用本地缓存，演出断了网也不会哑 */
-    if (!list.length) {
-      const c = cacheGet(ckey);
-      if (c) {
-        this.loadText(c.lrc, c.title + (c.word ? ' · 逐字' : ''));
-        $('#modalOnline').classList.remove('on');
-        return toast('内置服务未运行，已用离线缓存（' + c.title + '）');
-      }
-      return toast('内置服务未运行：双击「启动 LiveLyric.bat」，或填自定义接口');
-    }
+    if (!list.length) throw new Error('内置服务未运行：双击「启动 LiveLyric.bat」，或填自定义接口');
 
     let lastErr = '';
     for (const url of list) {
@@ -3694,21 +4420,120 @@ const ConsoleApp = {
         const lyric = pickLyric(data);
         if (!lyric || !lyric.trim()) throw new Error('响应里没有歌词');
         const title = (src === 'netease' ? '网易云 ' : 'QQ音乐 ') + (data.title || p.kw || p.id) + (data.word ? ' · 逐字' : '');
-        this.loadText(lyric, title);
-        cachePut(ckey, { title: title, src: src, word: !!data.word, lrc: lyric });
-        $('#modalOnline').classList.remove('on');
-        toast(data.word ? '已载入逐字歌词' : '已载入歌词（行级时间轴）');
-        return;
-      } catch (e) { lastErr = e.message; }
+        return {
+          text: lyric,
+          title: title,
+          word: !!data.word,
+          /* 网易云会在响应里带 id；QQ 的 id 就是用户填的那串字母数字 */
+          id: data.id ? String(data.id) : (p.id || '')
+        };
+      } catch (e) { lastErr = (e && e.message) || String(e); }
+    }
+    throw new Error(lastErr || '获取失败');
+  },
+
+  async fetchLrclib(p, raw) {
+    const kw = p.kw || raw;
+    const res = await fetch('https://lrclib.net/api/search?q=' + encodeURIComponent(kw), { cache: 'no-store' });
+    if (!res.ok) throw new Error('LRCLIB HTTP ' + res.status);
+    const arr = await res.json();
+    if (!Array.isArray(arr) || !arr.length) throw new Error('LRCLIB 没有匹配结果');
+    const hit = arr.find(x => x && x.syncedLyrics && x.syncedLyrics.trim());
+    if (!hit) throw new Error('LRCLIB 只有纯文本，没有带时间轴的那版');
+    return {
+      text: hit.syncedLyrics,
+      title: 'LRCLIB ' + (hit.trackName || kw) + (hit.artistName ? ' · ' + hit.artistName : ''),
+      word: false,
+      id: ''
+    };
+  },
+
+  amllDirs(id) {
+    return /^\d+$/.test(String(id)) ? ['ncm-lyrics'] : ['qq-lyrics', 'am-lyrics', 'spotify-lyrics'];
+  },
+
+  /* AMLL TTML DB 的直链按平台 ID 拼，先试 ttml（带逐字），再退 lrc */
+  async fetchAmllFile(id) {
+    const base = 'https://raw.githubusercontent.com/amll-dev/amll-ttml-db/refs/heads/main/';
+    for (const dir of this.amllDirs(id)) {
+      for (const ext of ['ttml', 'lrc']) {
+        try {
+          const res = await fetch(base + dir + '/' + encodeURIComponent(String(id)) + '.' + ext, { cache: 'no-store' });
+          if (!res.ok) continue;
+          const txt = await res.text();
+          if (!txt || txt.length < 40) continue;
+          const parsed = parseLyric(txt);
+          if (!parsed.length) continue;
+          const words = parsed.filter(l => l.words && l.words.length).length;
+          return { text: txt, title: 'AMLL ' + id + (words ? ' · 逐字' : ''), word: words > 0, id: String(id) };
+        } catch (e) { /* 换下一个候选 */ }
+      }
+    }
+    return null;
+  },
+
+  async fetchAmllByInput(p, raw, base) {
+    let id = p.id || (/^\d{4,}$/.test(raw) ? raw : '');
+    if (!id && base) {
+      /* 只有歌名时借内置服务换一个网易云 ID，再按 ID 取 TTML */
+      const res = await fetch(base + '/lyric?kw=' + encodeURIComponent(p.kw || raw) + '&src=netease', { cache: 'no-store' });
+      const d = await res.json();
+      if (d && d.id) id = String(d.id);
+    }
+    if (!id) throw new Error('AMLL 需要歌曲 ID：填网易云歌曲 ID，或让内置服务按歌名解析');
+    const got = await this.fetchAmllFile(id);
+    if (!got) throw new Error('AMLL 库里没有这首（ID ' + id + '）');
+    return got;
+  },
+
+  /* 平台只给到行级时，按 ID 去 AMLL 找逐字版；失败就当没发生 */
+  async tryAmllUpgrade(id) {
+    if (!S.useAmll || !id) return null;
+    try {
+      const got = await this.fetchAmllFile(id);
+      return (got && got.word) ? got : null;
+    } catch (e) { return null; }
+  },
+
+  async fetchOnline() {
+    const srcEl = $('#olSrc .on');
+    const src = (srcEl && srcEl.dataset) ? srcEl.dataset.ol : 'netease';
+    const raw = $('#olInput').value.trim();
+    if (!raw) return toast('请填写歌名、分享链接或歌曲 ID');
+    const api = $('#olApi').value.trim();
+    S.api = api;
+    saveState();
+    const p = parseSongInput(raw);
+    const ckey = cacheKeyOf(src, p);
+    const base = await this.probeBuiltin();
+
+    let got = null, lastErr = '';
+    try {
+      if (src === 'lrc') got = await this.fetchLrclib(p, raw);
+      else if (src === 'amll') got = await this.fetchAmllByInput(p, raw, base);
+      else got = await this.fetchPlatform(src, p, raw, base, api);
+    } catch (e) { lastErr = (e && e.message) || String(e); }
+
+    /* 拿到行级歌词后再补一次逐字：QQ / 网易的逐字经常缺，AMLL 是兜底 */
+    if (got && S.useAmll && !got.word) {
+      const up = await this.tryAmllUpgrade(got.id);
+      if (up) { got.text = up.text; got.word = true; got.title += ' · AMLL 逐字'; }
     }
 
-    const c = cacheGet(ckey);
-    if (c) {
-      this.loadText(c.lrc, c.title + '（缓存）');
-      $('#modalOnline').classList.remove('on');
-      return toast('联网失败（' + lastErr + '），已用离线缓存');
+    if (!got) {
+      const c = cacheGet(ckey);
+      if (c) {
+        this.loadText(c.lrc, c.title + '（缓存）');
+        $('#modalOnline').classList.remove('on');
+        return toast('获取失败（' + lastErr + '），已用离线缓存');
+      }
+      return toast('获取失败：' + lastErr);
     }
-    toast('获取失败：' + lastErr);
+
+    this.loadText(got.text, got.title);
+    cachePut(ckey, { title: got.title, src: src, word: !!got.word, lrc: got.text });
+    $('#modalOnline').classList.remove('on');
+    toast(got.word ? '已载入逐字歌词' : '已载入歌词（行级时间轴）');
   },
 
   loadSample(silent) {
@@ -3813,6 +4638,49 @@ function toast(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('on'), 2200);
 }
+/* =====================================================================
+   MIDI 遥控绑定表（v1.5.0）
+   ===================================================================== */
+const MIDI_ACTION_LABEL = {
+  go: 'GO / 暂停', next: '下一行', prev: '上一行', clear: '清屏', cd: '倒计时开始'
+};
+function renderMidiBinds() {
+  const box = $('#midiBinds');
+  if (!box) return;
+  const map = S.midiMap || {};
+  const keys = Object.keys(map).sort();
+  const tag = $('#midiCtlTag');
+  if (tag) {
+    tag.textContent = keys.length ? keys.length + ' 项' : '—';
+    tag.className = 'tag' + (keys.length ? ' ok' : '');
+  }
+  if (!keys.length) {
+    box.innerHTML = '<div style="padding:12px 0;font-size:11px;color:var(--mute);text-align:center">还没有绑定</div>';
+    return;
+  }
+  box.innerHTML = '';
+  keys.forEach(k => {
+    const row = document.createElement('div');
+    row.className = 'mibind';
+    const kEl = document.createElement('span');
+    kEl.className = 'k';
+    kEl.textContent = k;
+    const aEl = document.createElement('span');
+    aEl.className = 'a';
+    aEl.textContent = MIDI_ACTION_LABEL[map[k]] || map[k];
+    const del = document.createElement('button');
+    del.textContent = '×';
+    del.title = '删除这条绑定';
+    del.onclick = () => {
+      delete S.midiMap[k];
+      saveState();
+      renderMidiBinds();
+    };
+    row.appendChild(kEl); row.appendChild(aEl); row.appendChild(del);
+    box.appendChild(row);
+  });
+}
+
 function SOCK_UI() {
   const el = $('#wsState');
   if (!el) return;
@@ -4002,6 +4870,20 @@ if (IS_OUT) {
     }, 350);
   });
   if (document.readyState !== 'loading') { loadState(); OutApp.init(); }
+} else if (IS_STAGE) {
+  /* 舞台屏：既不初始化控制台，也不初始化观众屏渲染器 */
+  document.body.classList.add('is-stage');
+  document.addEventListener('DOMContentLoaded', () => {
+    loadState();
+    StageApp.init();
+    if (QS.get('full') === '1') setTimeout(() => StageApp.enterFs(), 400);
+    else StageApp.hint('窗口内按 F 全屏');
+  });
+  if (document.readyState !== 'loading') {
+    loadState();
+    StageApp.init();
+    if (QS.get('full') === '1') setTimeout(() => StageApp.enterFs(), 400);
+  }
 } else {
   document.addEventListener('DOMContentLoaded', () => ConsoleApp.init());
   if (document.readyState !== 'loading') { ConsoleApp.init(); }

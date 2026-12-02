@@ -17,6 +17,26 @@
   <div class="fshint" id="fsHint">本浏览器不允许脚本全屏：按 ⌃⌘F（macOS）或 F11</div>
 </div>
 
+<!-- 舞台屏（?mode=stage）：乐手 / 主唱看的监视屏。只有当前行、下一行、剩余时间 -->
+<div id="stageView">
+  <div class="sv-top">
+    <div class="sv-song"><b id="svTitle">未载入歌词</b><i id="svMeta">STAGE · 等待控制台</i></div>
+    <div class="sv-clock"><b id="svTc">00:00:00:00</b><i id="svState">STANDBY</i></div>
+  </div>
+  <div class="sv-body">
+    <div class="sv-cur" id="svCur">—</div>
+    <div class="sv-next">
+      <span class="lab">下一行</span>
+      <span class="txt" id="svNext">—</span>
+    </div>
+  </div>
+  <div class="sv-foot">
+    <div class="sv-bar"><i id="svBar"></i></div>
+    <div class="sv-left"><b id="svLeft">--.-</b><span>到下一行</span></div>
+  </div>
+  <div class="sv-hint" id="svHint"></div>
+</div>
+
 <div class="modal" id="modalPaste">
   <div class="box">
     <h4>粘贴歌词</h4>
@@ -34,19 +54,21 @@
     <div class="row" style="margin-bottom:12px"><span class="lab">服务</span>
       <span id="olState" style="font-size:12px;color:#8b96a8">检测中…</span>
     </div>
-    <div class="row"><span class="lab">来源</span>
-      <div class="seg" style="width:170px" id="olSrc">
-        <button data-ol="netease" class="on">网易云</button>
-        <button data-ol="qq">QQ音乐</button>
-      </div>
+    <div class="row"><span class="lab">来源</span></div>
+    <div class="grid2" id="olSrc" style="gap:6px">
+      <button class="chip on" data-ol="netease">网易云</button>
+      <button class="chip" data-ol="qq">QQ音乐</button>
+      <button class="chip" data-ol="lrc">LRCLIB</button>
+      <button class="chip" data-ol="amll">AMLL 逐字</button>
     </div>
+    <div class="row" style="margin-top:11px"><span class="lab">行级歌词自动补 AMLL 逐字</span><span class="sw on" id="swAmll"></span></div>
     <div class="row" style="margin-top:10px"><span class="lab">歌名 / 分享链接 / 歌曲 ID</span></div>
     <input id="olInput" placeholder="直接填歌名最快，例如：晴天">
     <div class="row" style="margin-top:10px"><span class="lab">自定义接口（可选）</span></div>
     <input id="olApi" placeholder="留空即使用内置服务">
     <div class="hint" style="margin-top:8px">
       内置服务随「启动 LiveLyric.bat」一起运行，同源直连，无需填地址。<br>
-      直接打开 html 文件时浏览器无法直连官方接口，可另填代理地址，`{kw}` / `{id}` 作占位。
+      LRCLIB 与 AMLL 走公网直取，不依赖内置服务；AMLL 需要歌曲 ID（数字为网易云，字母数字为 QQ）。
     </div>
     <div class="acts">
       <button class="btn ghost" data-close="modalOnline">取消</button>

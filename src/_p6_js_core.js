@@ -1,11 +1,12 @@
 /* =====================================================================
    LiveLyric — 实时歌词同步系统
-   一个文件两副面孔：控制台 / 投屏输出（?mode=output）
+   一个文件三副面孔：控制台 / 投屏输出（?mode=output）/ 舞台屏（?mode=stage）
    ===================================================================== */
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const QS = new URLSearchParams(location.search);
 const IS_OUT = QS.get('mode') === 'output';
+const IS_STAGE = QS.get('mode') === 'stage';
 const pad2 = n => String(n).padStart(2, '0');
 
 /* ---------- 时间码 ---------- */
@@ -39,7 +40,7 @@ function tcToSec(tc, fps) {
 function msToSec(s) { const v = parseFloat(s); return isFinite(v) ? v / 1000 : 0; }
 
 /* ---------- 状态 ---------- */
-const APP_VER = '1.4.12';
+const APP_VER = '1.5.0';
 const DEF_STATE = {
   style: 'classic', bg: 'none', fs: 100, lh: 150, ratio: '16:9',
   fps: 25, offset: 0, smooth: true, showTc: false, cap: true,
@@ -76,7 +77,17 @@ const DEF_STATE = {
     screen: 'auto', mode: 'auto', manual: false,
     manualX: '', manualY: '',
     autoOpen: false
-  }
+  },
+  /* MIDI 遥控（v1.5.0）：消息 → 动作，键形如 note:60 / cc:64:on。
+     只在控制台生效，输出层与舞台屏不碰 MIDI。 */
+  midiMap: {},
+  /* MTC 输出（v1.5.0）：把当前时间码按四分帧送出去，喂灯光台 / 录像 / 另一台提词器。
+     on 不入档，每次刷新都从关开始，避免后台默默占着端口。 */
+  mtcOut: { on: false, port: '' },
+  /* 舞台屏（v1.5.0）：第三窗口开在目标屏幕，显示当前行 / 下一行 / 剩余时间 */
+  stage: { screen: 'auto' },
+  /* 多源逐字（v1.5.0）：平台只给到行级时，按歌曲 ID 到 AMLL TTML 库补逐字 */
+  useAmll: true
 };
 let S = Object.assign({}, DEF_STATE);
 let LINES = [];
@@ -104,6 +115,12 @@ function loadState() {
       if (S.offset !== bad) saveState();   // 直接把脏值修回存档，下次不必再夹
       /* 新字段用默认值补齐：老存档没有 cast / uiTheme，整体替换会丢键 */
       S.cast = Object.assign({}, DEF_STATE.cast, (d.S.cast || {}));
+      S.mtcOut = Object.assign({}, DEF_STATE.mtcOut, (d.S.mtcOut || {}));
+      S.stage = Object.assign({}, DEF_STATE.stage, (d.S.stage || {}));
+      /* 端口每次重开，不沿用上次的开关状态 */
+      S.mtcOut.on = false;
+      if (!S.midiMap || typeof S.midiMap !== 'object' || Array.isArray(S.midiMap)) S.midiMap = {};
+      S.useAmll = d.S.useAmll !== false;
       if (!['day', 'night', 'auto'].includes(S.uiTheme)) S.uiTheme = 'night';
     }
     if (Array.isArray(d.LINES)) LINES = d.LINES;
@@ -173,6 +190,7 @@ function parseLyric(raw) {
   if (/^\s*\{/.test(raw) && /"songs"\s*:/.test(raw)) return parseTcLib(raw);
   if (/<tt[\s>]/.test(raw) || /<p\s+[^>]*begin=/i.test(raw)) return parseTTML(raw);
   if (/\n\s*\d+\s*\n\s*\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}\s*-->/m.test('\n' + raw)) return parseSRT(raw);
+  if (looksCsv(raw)) return parseCSV(raw);
   if (/\[[0-9]{1,2}:[0-9]{2}/.test(raw) || /<\d{1,2}:\d{2}/.test(raw)) return parseLRC(raw);
   return parsePlain(raw);
 }
@@ -381,6 +399,94 @@ function parseSRT(raw) {
     out.push({ t: st, text: text, dur: Math.max(0.3, et - st) });
   }
   return dedupeSort(out);
+}
+
+/* ---------- CSV 导入（v1.5.0）----------
+   常见几种列形都收：起点,歌词 / 起点,终点,歌词 / 序号,起点,终点,歌词。
+   分隔符逗号或制表符；带引号的字段按 CSV 规则处理；起点支持 mm:ss.xx、hh:mm:ss.xx 或纯秒。
+   导出侧配套 buildSRT()，两边都按「秒」对齐，不碰 anchor。 */
+function csvSplit(line) {
+  const cells = [];
+  let cur = '', q = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (q) {
+      if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+      else if (c === '"') q = false;
+      else cur += c;
+    } else if (c === '"') q = true;
+    else if (c === ',' || c === '\t') { cells.push(cur); cur = ''; }
+    else cur += c;
+  }
+  cells.push(cur);
+  return cells.map(s => s.trim());
+}
+function csvTime(s) {
+  const v = String(s == null ? '' : s).trim();
+  if (!v) return null;
+  if (/^\d{1,2}:\d{2}(:\d{2})?([.,]\d{1,3})?$/.test(v)) return parseTimeStr(v.replace(',', '.'));
+  if (/^\d+(\.\d+)?$/.test(v)) return parseFloat(v);
+  return null;
+}
+function looksCsv(raw) {
+  const rows = String(raw || '').split('\n').map(s => s.trim()).filter(Boolean);
+  if (rows.length < 2) return false;
+  /* 有 LRC / SRT 的显式标记时不是 CSV，避免把带逗号的歌词行误判 */
+  if (/^\s*\[\d{1,3}:\d{2}/.test(rows[0]) || /-->/.test(raw)) return false;
+  let hit = 0;
+  const probe = rows.slice(0, 8);
+  for (const r of probe) {
+    const cells = csvSplit(r);
+    if (cells.length < 2) continue;
+    if (csvTime(cells[0]) !== null || csvTime(cells[1]) !== null) hit++;
+  }
+  return hit >= Math.min(2, probe.length) && hit >= 1;
+}
+function parseCSV(raw) {
+  const out = [];
+  const rows = String(raw || '').replace(/\r\n?/g, '\n').split('\n');
+  for (const row of rows) {
+    if (!row.trim()) continue;
+    const cells = csvSplit(row);
+    if (cells.length < 2) continue;
+    let ti = -1, ei = -1;
+    for (let i = 0; i < cells.length && i < 3; i++) {
+      if (csvTime(cells[i]) !== null) { if (ti < 0) ti = i; else if (ei < 0) ei = i; }
+    }
+    if (ti < 0) continue;                       // 表头或不带时间的行
+    const t = csvTime(cells[ti]);
+    const end = ei >= 0 ? csvTime(cells[ei]) : null;
+    const text = normLine(cells.filter((c, i) => i !== ti && i !== ei).join(' '));
+    if (!text || !isFinite(t)) continue;
+    const line = { t: Math.max(0, t), text: text };
+    if (end != null && end > t) line.dur = Math.max(0.2, end - t);
+    out.push(line);
+  }
+  return dedupeSort(out);
+}
+
+/* ---------- SRT 导出 ----------
+   时长优先用行自带的 dur；没有就用下一行起点，末行按字长估。 */
+function srtClock(sec) {
+  const v = Math.max(0, sec);
+  const ms = Math.round(v * 1000);
+  const msec = ms % 1000, s = Math.floor(ms / 1000);
+  const ss = s % 60, m = Math.floor(s / 60), mm = m % 60, hh = Math.floor(m / 60);
+  return pad2(hh) + ':' + pad2(mm) + ':' + pad2(ss) + ',' + String(msec).padStart(3, '0');
+}
+function buildSRT(lines) {
+  const a = lines || LINES;
+  const rows = [];
+  let n = 0;
+  for (let i = 0; i < a.length; i++) {
+    const l = a[i];
+    if (!l || !String(l.text || '').trim()) continue;
+    const st = Math.max(0, l.t || 0);
+    const span = (l.dur && l.dur > 0.05) ? l.dur : lineSpan(i, a);
+    const et = st + Math.max(0.25, span);
+    rows.push(++n + '\n' + srtClock(st) + ' --> ' + srtClock(et) + '\n' + String(l.text).trim() + '\n');
+  }
+  return rows.join('\n');
 }
 
 function parsePlain(raw) {

@@ -71,6 +71,11 @@
           <div class="row"><span class="lab">端口</span><span class="val" id="midiPort" style="font-size:10px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">未连接</span></div>
           <div class="row"><span class="lab">收到帧</span><span class="val" id="midiFrames">0</span></div>
           <div class="hint" style="margin-top:9px">QLab 添加 Timecode Cue（MTC）→ MIDI Patch 指向虚拟端口（macOS IAC Driver / Windows loopMIDI），此处连接同名端口。</div>
+          <div style="border-top:1px solid var(--line);margin:12px 0 10px"></div>
+          <div class="row"><span class="lab">MTC 输出（送出去）</span><span class="sw" id="swMtcOut"></span></div>
+          <select id="mtcOutPort" style="margin-bottom:8px"><option value="">默认输出端口</option></select>
+          <div class="row"><span class="lab">已发送</span><span class="val" id="mtcOutCount">0</span></div>
+          <div class="hint" style="margin-top:8px">按四分帧（QF）连续发送，起点补一帧整帧码；与上面的「接收」互不影响，可同时开。</div>
         </div>
 
         <div id="paneWs" class="hide">
@@ -82,6 +87,28 @@
           <div class="row"><span class="lab">状态</span><span class="val" id="wsState">未连接</span></div>
           <div class="hint" style="margin-top:9px">接收 JSON：{"tc":"01:00:00:00","fps":25} 或 {"song":12.4}。用于把 OSC 桥接成 WebSocket 后接入。</div>
         </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><h3>MIDI 遥控</h3><span class="tag" id="midiCtlTag">—</span></div>
+        <div class="row"><span class="lab">动作</span>
+          <select id="midiAction" style="width:132px">
+            <option value="go">GO / 暂停</option>
+            <option value="next">下一行</option>
+            <option value="prev">上一行</option>
+            <option value="clear">清屏</option>
+            <option value="cd">倒计时开始</option>
+          </select>
+        </div>
+        <div id="midiBinds" class="mibinds" style="margin-top:8px">
+          <div style="padding:12px 0;font-size:11px;color:var(--mute);text-align:center">还没有绑定</div>
+        </div>
+        <div class="grid2" style="margin-top:8px">
+          <button class="btn sm" id="btnMidiLearn">学习绑定</button>
+          <button class="btn sm" id="btnMidiReset">清空绑定</button>
+        </div>
+        <div class="row" style="margin-top:9px"><span class="lab">最近触发</span><span class="val" id="midiLast">—</span></div>
+        <div class="hint" style="margin-top:8px">点「学习绑定」，再踩一下脚踏 / 敲一下打击垫即绑定。note 与 CC 都收，<span style="color:var(--acc)">cc:64:on</span> 表示该 CC 值 ≥ 64 视作按下。</div>
       </div>
 
       <div class="card">

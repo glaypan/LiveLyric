@@ -266,27 +266,79 @@ const Ltc = {
 };
 
 /* =====================================================================
+   MIDI 总线（v1.5.0）
+   一次授权同时服务「MTC 解码」与「遥控绑定」：端口热插拔时统一重挂回调，
+   避免两处各持一个 access 互相抢 onmidimessage。
+   ===================================================================== */
+/* MIDI 授权在少数浏览器 / 无人值守环境里会既不弹窗也不拒绝，Promise 一直悬着。
+   给个上限，失败信息说清该点哪里，别让开关卡在中间态。 */
+function midiWithTimeout(p, ms) {
+  return new Promise((res, rej) => {
+    const t = setTimeout(() => rej(new Error('MIDI 授权 ' + Math.round(ms / 1000) + ' 秒未响应：请在地址栏左侧允许「MIDI 设备」后重试')), ms);
+    p.then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); });
+  });
+}
+
+const MidiHub = {
+  acc: null, pending: null, ins: [], outs: [], ready: false, onPorts: null,
+
+  async ensure() {
+    if (!navigator.requestMIDIAccess) throw new Error('此浏览器不支持 Web MIDI（Chrome / Edge 可用）');
+    if (this.acc) return this.acc;
+    if (this.pending) return this.pending;
+    this.pending = midiWithTimeout(navigator.requestMIDIAccess({ sysex: true }), 10000)
+      .then(acc => {
+        this.acc = acc;
+        this.pending = null;
+        acc.onstatechange = () => this.bind();
+        this.bind();
+        return acc;
+      }, e => { this.pending = null; throw e; });
+    return this.pending;
+  },
+
+  bind() {
+    if (!this.acc) return;
+    this.ins = Array.from(this.acc.inputs.values());
+    this.outs = Array.from(this.acc.outputs.values());
+    this.ins.forEach(i => { i.onmidimessage = ev => this.onMsg(ev.data, i.name); });
+    this.ready = true;
+    if (typeof this.onPorts === 'function') { try { this.onPorts(); } catch (e) { } }
+  },
+
+  /* 同一条消息既可能是 MTC 四分帧，也可能是遥控 note/CC，两边都过一遍 */
+  onMsg(d, port) {
+    if (!d || !d.length) return;
+    if (Mtc.enabled) Mtc.onMsg(d);
+    MidiCtl.handle(d, port);
+  }
+};
+
+/* =====================================================================
    MTC 解码（Web MIDI，quarter frame）
    ===================================================================== */
 const Mtc = {
   access: null, input: null, nib: new Array(8).fill(null),
-  frames: 0, portName: '', lastSec: null,
+  frames: 0, portName: '', lastSec: null, enabled: false,
 
   supported() { return !!navigator.requestMIDIAccess; },
 
-  async connect() {
-    if (!navigator.requestMIDIAccess) throw new Error('此浏览器不支持 Web MIDI');
-    this.access = await navigator.requestMIDIAccess({ sysex: true });
-    const inputs = Array.from(this.access.inputs.values());
+  /* portId 可选：不传沿用第一个输入端口（旧行为） */
+  async connect(portId) {
+    const acc = await MidiHub.ensure();
+    const inputs = Array.from(acc.inputs.values());
     if (!inputs.length) throw new Error('未找到 MIDI 输入端口');
-    const inp = inputs[0];
+    const inp = (portId && inputs.find(i => i.id === portId)) || inputs[0];
     this.input = inp;
+    this.enabled = true;
     this.portName = inp.name;
-    inp.onmidimessage = ev => this.onMsg(ev.data);
+    this.nib.fill(null);
+    this.lastSec = null;
     return inp.name;
   },
+  /* 只停解码，不断开端口：同一端口还要给遥控用 */
   disconnect() {
-    if (this.input) this.input.onmidimessage = null;
+    this.enabled = false;
     this.input = null; this.portName = ''; this.nib.fill(null);
   },
   onMsg(d) {
@@ -318,6 +370,132 @@ const Mtc = {
     this.lastSec = sec;
     this.frames++;
     Clock.feed(sec);
+  }
+};
+
+/* =====================================================================
+   MIDI 遥控（v1.5.0）
+   脚踏、打击垫、调音台 User 键都归这里：note 用音符号，CC 用「号:on|off」。
+   Learn 只认「按下」那一下（note on / CC ≥ 64），松开不参与，避免一次踩踏板绑两条。
+   ===================================================================== */
+const MidiCtl = {
+  learn: null, lastKey: '', onBind: null, onFire: null, onCd: null,
+
+  keyOf(d) {
+    const st = d[0] & 0xF0;
+    if (st === 0x90) return 'note:' + d[1];
+    if (st === 0x80) return 'note:' + d[1];
+    if (st === 0xB0) return 'cc:' + d[1] + ':' + (d[2] >= 64 ? 'on' : 'off');
+    return '';
+  },
+  isPress(d) {
+    const st = d[0] & 0xF0;
+    if (st === 0x90) return d[2] > 0;
+    if (st === 0xB0) return d[2] >= 64;
+    return false;
+  },
+
+  handle(d, port) {
+    if (!d || !d.length) return;
+    const k = this.keyOf(d);
+    if (!k) return;
+    if (this.learn) {
+      if (!this.isPress(d)) return;
+      S.midiMap[k] = this.learn;
+      const act = this.learn;
+      this.learn = null;
+      this.lastKey = k;
+      saveState();
+      if (typeof this.onBind === 'function') this.onBind(k, act, port);
+      return;
+    }
+    if (!this.isPress(d)) return;
+    const act = (S.midiMap || {})[k];
+    if (!act) return;
+    this.lastKey = k;
+    this.fire(act);
+  },
+
+  fire(act) {
+    try {
+      if (act === 'go') Transport.go();
+      else if (act === 'next') Transport.next();
+      else if (act === 'prev') Transport.prev();
+      else if (act === 'clear') Transport.clear();
+      else if (act === 'cd' && typeof this.onCd === 'function') this.onCd();
+    } catch (e) { /* 遥控不能把主循环带崩 */ }
+    if (typeof this.onFire === 'function') this.onFire(act);
+  }
+};
+
+/* =====================================================================
+   MTC 输出（v1.5.0）
+   与输入对称：按四分帧把 Clock 的时间码送出去，起点补一帧整帧码。
+   每 4ms 校一次「应发的四分帧序号」，只在序号变化时发一条 —— 定时器抖动不会累积成漂移。
+   ===================================================================== */
+const MtcOut = {
+  on: false, port: null, portName: '', qf: -1, timer: 0, sent: 0, lastErr: '', lastRun: false,
+
+  async start(portId) {
+    const acc = await MidiHub.ensure();
+    const outs = Array.from(acc.outputs.values());
+    if (!outs.length) throw new Error('未找到 MIDI 输出端口（先建一个虚拟端口，如 loopMIDI / IAC）');
+    const out = (portId && outs.find(o => o.id === portId)) || outs[0];
+    if (!out) throw new Error('选择的输出端口已不存在');
+    this.stop();
+    this.port = out;
+    this.portName = out.name;
+    this.on = true;
+    this.qf = -1;
+    this.sent = 0;
+    this.lastRun = false;
+    this.fullFrame();
+    this.timer = setInterval(() => this.tick(), 4);
+    return out.name;
+  },
+  stop() {
+    this.on = false;
+    if (this.timer) { clearInterval(this.timer); this.timer = 0; }
+    this.port = null;
+    this.portName = '';
+    this.qf = -1;
+  },
+  send(bytes) {
+    if (!this.port) return;
+    try { this.port.send(bytes); }
+    catch (e) { this.lastErr = (e && e.message) || String(e); }
+  },
+  /* 时间码 → 时/分/秒/帧（24h 回绕） */
+  parts(tc) {
+    const fps = S.fps || 25;
+    const total = Math.floor((tc || 0) * fps + 1e-6);
+    const ff = total % fps;
+    const s = Math.floor(total / fps);
+    return { hh: Math.floor(s / 3600) % 24, mm: Math.floor(s / 60) % 60, ss: s % 60, ff: ff, qi: Math.floor((tc || 0) * fps * 4 + 1e-6) };
+  },
+  fullFrame() {
+    const p = this.parts(Clock.nowTc());
+    this.send([0xF0, 0x7F, 0x7F, 0x01, 0x01, p.hh, p.mm, p.ss, p.ff, 0xF7]);
+  },
+  tick() {
+    if (!this.on || !this.port) return;
+    const p = this.parts(Clock.nowTc());
+    /* 运行状态翻转时补一帧整帧码，接收端能立刻重新对齐，不必等下一个整秒 */
+    if (Clock.running !== this.lastRun) { this.lastRun = Clock.running; this.fullFrame(); this.qf = p.qi; return; }
+    if (p.qi === this.qf) return;
+    this.qf = p.qi;
+    const type = ((p.qi % 8) + 8) % 8;
+    let val;
+    if (type === 0) val = p.ff & 15;
+    else if (type === 1) val = (p.ff >> 4) & 3;
+    else if (type === 2) val = p.ss & 15;
+    else if (type === 3) val = (p.ss >> 4) & 7;
+    else if (type === 4) val = p.mm & 15;
+    else if (type === 5) val = (p.mm >> 4) & 7;
+    else if (type === 6) val = p.hh & 15;
+    else val = (p.hh >> 4) & 3;
+    this.send([0xF1, (type << 4) | val]);
+    this.sent++;
   }
 };
 
