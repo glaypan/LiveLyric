@@ -479,14 +479,15 @@ const OutApp = {
 };
 
 /* =====================================================================
-   舞台屏（v1.5.1）
+   舞台屏（v1.5.2）
    第三窗口，给乐手 / 主唱：只有当前行、下一行和到下一行的剩余时间。
-   四种排版（居中 / 提词 / 上下 / 单行）靠 #stageView 上的 sv-* 类切换，
+   五种排版（居中 / 提词 / 上下 / 单行 / 逐字）靠 #stageView 上的 sv-* 类切换，
    样式键在 S.stage.style，控制台改完随 state 一起推过来。
    ===================================================================== */
 const StageApp = {
   snap: { song: 0, tc: 0, running: false, locked: false, at: 0 },
   _v: {},
+  _kOn: false, _kKey: null, _kChars: null, _kp: [],
 
   init() {
     Bus.listen(msg => this.onBus(msg));
@@ -503,7 +504,7 @@ const StageApp = {
     this.frame();
   },
 
-  /* 排版：a 居中双行 / b 提词 / c 上下 / d 单行 */
+  /* 排版：a 居中双行 / b 提词 / c 上下 / d 单行 / k 逐字 */
   applyStyle() {
     const v = document.getElementById('stageView');
     if (!v) return;
@@ -511,7 +512,12 @@ const StageApp = {
     if (v.dataset.sv === want) return;
     v.dataset.sv = want;
     v.className = want;
+    /* 换版式后 svCur 可能是纯文本也可能是逐字 span，缓存全部作废，下一帧重建 */
+    this._v = {};
+    this._kKey = null;
   },
+
+  isKaraoke() { return ((S.stage && S.stage.style) || 'a') === 'k'; },
 
   now() {
     if (!this.snap.running) return this.snap.song;
@@ -550,12 +556,8 @@ const StageApp = {
     const idx = LINES.length ? indexAt(t) : -1;
     const cur = idx >= 0 ? LINES[idx] : null;
     const nxt = idx >= 0 ? (LINES[idx + 1] || null) : (LINES[0] || null);
-    this.setText('svCur', cur ? cur.text : (LINES.length ? '…' : '—'));
-    const curEl = document.getElementById('svCur');
-    if (curEl) {
-      const wantDim = !cur;
-      if (curEl.classList.contains('dim') !== wantDim) curEl.classList.toggle('dim', wantDim);
-    }
+    if (this.isKaraoke()) this.paintCur(cur, t);
+    else this.textCur(cur);
     this.setText('svNext', nxt ? nxt.text : '');
 
     /* 剩余时间：有下一行就到下一行起点，末行给到本行结束 */
@@ -577,6 +579,71 @@ const StageApp = {
       const warn = !!cur && this.snap.running && left <= 5;
       if (leftEl.classList.contains('warn') !== warn) leftEl.classList.toggle('warn', warn);
     }
+  },
+
+  /* 纯文本版式：从逐字版切回来时先把 span 结构拆掉，再走旧的字串缓存 */
+  textCur(cur) {
+    if (this._kOn) {
+      this._kOn = false; this._kKey = null; this._kChars = null; this._kp = [];
+      this._v = {};
+      const el = document.getElementById('svCur');
+      if (el) { el.textContent = ''; el.classList.remove('dim'); }
+    }
+    this.setText('svCur', cur ? cur.text : (LINES.length ? '…' : '—'));
+    const el = document.getElementById('svCur');
+    if (el) {
+      const wantDim = !cur;
+      if (el.classList.contains('dim') !== wantDim) el.classList.toggle('dim', wantDim);
+    }
+  },
+
+  /* 逐字版式：像 KTV，唱到哪亮到哪。
+     有 words 用逐字时间；没有就按行进度把整行均分到每个字（和观众层的兜底一致） */
+  paintCur(line, t) {
+    const el = document.getElementById('svCur');
+    if (!el) return;
+    const key = line ? 'L' + line.t + '|' + line.text : 'N';
+    if (!this._kOn || this._kKey !== key) {
+      this._kOn = true; this._kKey = key;
+      el.textContent = '';
+      const wantDim = !line;
+      if (el.classList.contains('dim') !== wantDim) el.classList.toggle('dim', wantDim);
+      this._kChars = null; this._kp = [];
+      if (!line) { el.textContent = LINES.length ? '…' : '—'; return; }
+      const frag = document.createDocumentFragment();
+      const chars = [];
+      Array.from(line.text).forEach(ch => {
+        const sp = document.createElement('span');
+        sp.className = 'kch';
+        sp.textContent = ch === ' ' ? '\u00A0' : ch;
+        sp.style.setProperty('--p', '0%');
+        frag.appendChild(sp);
+        chars.push(sp);
+      });
+      el.appendChild(frag);
+      this._kChars = chars;
+    }
+    if (!line || !this._kChars) return;
+    const chars = this._kChars;
+    const n = chars.length;
+    const ws = line.words;
+    if (!ws || !ws.length) {
+      const p = Math.min(1, Math.max(0, (t - line.t) / Math.max(0.1, line.dur || 2.5)));
+      for (let c = 0; c < n; c++) this.kpSet(chars, c, Math.min(1, Math.max(0, p * n - c)));
+    } else {
+      for (let c = 0; c < n; c++) {
+        const w = ws[c];
+        this.kpSet(chars, c, !w ? 1 : Math.min(1, Math.max(0, (t - w.t) / Math.max(0.01, w.d))));
+      }
+    }
+  },
+
+  /* 每字的填充进度只写变化的那几个，60fps 下别整行重排 */
+  kpSet(chars, c, p) {
+    const v = (p * 100).toFixed(1) + '%';
+    if (this._kp[c] === v) return;
+    this._kp[c] = v;
+    chars[c].style.setProperty('--p', v);
   },
 
   async enterFs() {

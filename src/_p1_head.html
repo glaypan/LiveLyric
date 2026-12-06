@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LiveLyric v1.5.1 · 实时歌词同步系统</title>
+<title>LiveLyric v1.5.2 · 实时歌词同步系统</title>
 <style>
 :root{
   --bg:#0A1014; --bg2:#0D1418; --panel:#111A1E; --panel2:#172126;
@@ -171,10 +171,10 @@ input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;hei
   animation:learnPulse 1.2s ease-in-out infinite}
 @keyframes learnPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,92,108,.22)}50%{box-shadow:0 0 0 4px rgba(255,92,108,.10)}}
 
-/* ---- 舞台屏（v1.5.1）----
+/* ---- 舞台屏（v1.5.1 / v1.5.2 加逐字）----
    第三窗口：乐手 / 主唱看的监视屏。只要歌词，别的都去掉。
-   四种排版靠 #stageView 上的 sv-a/b/c/d 切换，共用一套排版变量，
-   不复制四份规则。 */
+   五种排版靠 #stageView 上的 sv-a/b/c/d/k 切换，共用一套排版变量，
+   不复制五份规则。 */
 #stageView{position:fixed;inset:0;z-index:9999;display:none;color:#EAF2F6;
   background:radial-gradient(120% 100% at 50% -10%,#0A1114 0%,#050708 52%,#000 100%)}
 body.is-stage #stageView{display:block}
@@ -216,6 +216,15 @@ body.is-stage{background:#000}
   text-align:center;padding:0 7vw 6vh}
 .sv-d .sv-cur{font-size:6.8vw}
 .sv-d .sv-next{display:none}
+/* K 逐字：像 KTV，唱到哪亮到哪。字内从左向右填，--p 由脚本按时间推 */
+.sv-k .sv-main{height:100%;display:flex;flex-direction:column;justify-content:center;
+  align-items:center;text-align:center;gap:3.4vh;padding:0 7vw 8vh}
+.sv-k .sv-cur{font-size:5.6vw;font-weight:900;line-height:1.3;letter-spacing:.01em}
+.sv-k .sv-cur .kch{display:inline-block;white-space:pre;
+  background:linear-gradient(90deg,#FFF var(--p),rgba(255,255,255,.32) var(--p));
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.sv-k .sv-cur.dim{color:#4A525E}
+.sv-k .sv-next .txt{font-size:1.8vw}
 
 .sv-hint{position:fixed;left:50%;bottom:2.4vh;transform:translateX(-50%);font-family:var(--mono);
   font-size:11px;letter-spacing:.06em;color:#8C97A4;background:rgba(0,0,0,.6);
@@ -224,5 +233,6 @@ body.is-stage{background:#000}
 .sv-hint.on{opacity:1}
 @media (max-width:900px){
   .sv-cur{font-size:8vw}.sv-b .sv-cur{font-size:8.6vw}.sv-d .sv-cur{font-size:9vw}
+  .sv-k .sv-cur{font-size:8.4vw}
   .sv-next .txt{font-size:3.4vw}.sv-left b{font-size:4vw}
 }

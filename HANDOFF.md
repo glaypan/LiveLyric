@@ -12,16 +12,16 @@
 |---|---|
 | 本地目录 | `E:\AI\豆包\vj\LiveLyric` |
 | GitHub | https://github.com/glaypan/LiveLyric （公开） |
-| 当前版本 | v1.5.1（舞台屏纯歌词 + 四种排版）；上一发布 v1.5.0 |
+| 当前版本 | v1.5.2（舞台屏纯歌词 + 五种排版，含卡拉 OK 逐字）；上一发布 v1.5.0 |
 | 最新 Release | https://github.com/glaypan/LiveLyric/releases/tag/v1.5.0 （资产 `LiveLyric-v1.5.0.zip`） |
-| 分支 | `main`，tag `v1.5.0`；v1.5.1 已构建待发；`f8bae4a`（v1.5.0 功能）、`583b034`（v1.4.12 HANDOFF）、`c705c4c`（v1.4.12 发布）、`82d216f`（v1.4.12 功能）、`e3b3550`（v1.4.11）、`8456683`（首版交接说明）、`2a20864`（调试入口）、`7ffb65f`（v1.4.10） |
-| 工作区状态 | v1.5.1 改动已提交（见下），未打 tag / 未发布（以 `git status` 为准） |
+| 分支 | `main`，tag `v1.5.0`；`dab3516`（v1.5.1 舞台屏精简 + 四排版）；v1.5.2 已构建待发 |
+| 工作区状态 | v1.5.2 改动已提交（见下），未打 tag / 未发布（以 `git status` 为准） |
 
 ## 目录结构
 
 | 路径 | 作用 |
 |---|---|
-| `LiveLyric.html` | **构建产物**，217,443 B（SHA256 `8094F196…85E9`），不要手改（下次构建会覆盖） |
+| `LiveLyric.html` | **构建产物**，220,858 B（SHA256 `3E571BF1…BA8B`），不要手改（下次构建会覆盖） |
 | `src/_p1_head.html` | HTML 头、设计 token、基础布局 |
 | `src/_p2_css2.css` | 字幕样式、动画、11 套视觉风格、渐隐遮罩 |
 | `src/_p3_console_a.html` | 控制台界面上半（时间码源、MIDI 遥控、偏移、现场工具） |
@@ -50,8 +50,8 @@ powershell -ExecutionPolicy Bypass -File tools\build.ps1
 ```
 
 - 只改 `src/_p1…_p9`，改完必须跑构建重拼 `LiveLyric.html`；直接改产物会在下次构建被覆盖。
-- 拼接用 `\n` 连接，以 **UTF-8 无 BOM** 写回，打印产物字节数。当前产物 217,443 B。
-- 已验证：v1.5.1 产物为 `8094F196867216551E2C78898403B242CE610EF5C1BF0975D640082F3AB185E9`；v1.5.0 产物为 `6FD038966BA23B9D081D34C96A8A969EB9190902C9608260F2F87B7B35A32E6F`；v1.4.12 产物为 `1EF83B9A…42C5`（177,862 B）；v1.4.11 发布产物为 `458CF0CCC5C7947838DBA7930225B21D2645D948EA4BBC3CD882B0E99D406552`；v1.4.10 产物为 `042B1E40…693830`。
+- 拼接用 `\n` 连接，以 **UTF-8 无 BOM** 写回，打印产物字节数。当前产物 220,858 B。
+- 已验证：v1.5.2 产物为 `3E571BF11CB7AFBB274F407364252CA26D3CEB16C82C7679545AFF0F450CBA8B`；v1.5.1 产物为 `8094F196867216551E2C78898403B242CE610EF5C1BF0975D640082F3AB185E9`；v1.5.0 产物为 `6FD038966BA23B9D081D34C96A8A969EB9190902C9608260F2F87B7B35A32E6F`；v1.4.12 产物为 `1EF83B9A…42C5`（177,862 B）；v1.4.11 发布产物为 `458CF0CCC5C7947838DBA7930225B21D2645D948EA4BBC3CD882B0E99D406552`；v1.4.10 产物为 `042B1E40…693830`。
 - 也可用 pwsh 7 跑：`pwsh -ExecutionPolicy Bypass -File tools\build.ps1`。
 - **注意（本次修）**：`tools/build.ps1` 内含中文注释，原先是无 BOM 的 UTF-8，被 Windows PowerShell 5.1 按 ANSI 解码后引号被吞，报 `Missing closing ')'` 直接构建失败。已改为 UTF-8 **带 BOM**，5.1 与 pwsh 7 均能正常执行，产物字节与哈希不变。以后编辑此脚本请保留 BOM。
 - `build.ps1` 支持 `-OutFile` 参数输出到别处（默认仓库根的 `LiveLyric.html`）。
@@ -193,18 +193,19 @@ node LiveLyricServer.js --port 17321 --no-open
 - 动作：`go` / `next` / `prev` / `clear` / `cd`（`onCd` 回调到控制台倒计时按钮）。`MidiCtl.fire()` 整段包在 try 里，遥控异常不能把主循环带崩。
 - **注意**：`MidiCtl` 里调用的 `Transport` 定义在 `_p9`。这是运行期调用，不是加载期依赖，顺序没问题；但如果以后把遥控逻辑搬到输出层，`Transport` 在那里不存在。
 
-### 3. 舞台屏（`?mode=stage`，v1.5.1 精简为纯歌词）
+### 3. 舞台屏（`?mode=stage`，v1.5.2 加卡拉 OK 逐字）
 
 - 启动分支在 `_p9` 末尾：`IS_OUT` → `OutApp.init()`；`IS_STAGE` → `body.is-stage` + `loadState()` + `StageApp.init()`；否则控制台。
 - `body.is-stage` 下 `.app` / `.out` / `#toast` 全部 `display:none`，`#stageView` 为 `block`。
 - 结构只剩两件：`.sv-main`（`#svCur` 当前行 + `#svNext` 下一行）与绝对定位的 `.sv-left`（`#svLeft` 剩余秒数）。歌名、时间码、状态、进度条已删，不要按旧版找对应 id。
-- 排版：`#stageView` 的类名 `sv-a / sv-b / sv-c / sv-d` 决定版式（居中 / 提词 / 上下 / 单行），来源是 `S.stage.style`；`StageApp.applyStyle()` 每帧比对 `dataset.sv`，不同才换类，避免每帧重写 class。`d` 版由 CSS 隐藏 `.sv-next`。
+- 排版：`#stageView` 的类名 `sv-a / sv-b / sv-c / sv-d / sv-k` 决定版式（居中 / 提词 / 上下 / 单行 / 逐字），来源是 `S.stage.style`；`StageApp.applyStyle()` 每帧比对 `dataset.sv`，不同才换类，同时清 `_v` 与 `_kKey`（因为 `#svCur` 的 DOM 形态会在纯文本与逐字 span 之间切换）。
+- **逐字（`sv-k`）**：`paintCur(line, t)` 把当前行拆成 `.kch` span，每字 `background-clip:text` + `linear-gradient(90deg,#FFF var(--p),rgba(255,255,255,.32) var(--p))`；有 `line.words` 用每字 `{t,d}`，没有就按 `(t-line.t)/dur` 乘字数均分。`kpSet()` 写前比对，只写变化的字。切回非逐字版走 `textCur()`，它会把 span 拆掉恢复纯文本。
 - `StageApp` 收 `clock` / `state` / `lines` 三类总线消息；`state` 到达时整份替换 `S`（`Object.assign({}, DEF_STATE, msg.S)`），保证 `indexAt` 用的是控制台的 tcMode / fps。
 - 剩余时间：有下一行 → `next.t - t`；末行 → `cur.t + dur - t`；无当前行时整块隐藏（`.sv-left.off`）。**只有 `snap.running && left<=5` 才加 `.warn`**（待命时标黄会让人误判为告警）。
 - 渲染循环：rAF + 120 ms 定时器兜底（后台节流时 rAF 会停）。
 - 开窗：`Cast.openStage()` 复制当前 URL、删 `mode/cast/fs/full/debug/r/opt`、加 `mode=stage&full=1`，按 `S.stage.screen` 用 `Cast.rectFor()` 定矩形；窗口名 `livelyric_stage` 固定复用；开窗后 0/300/1000 ms 各推一次 state/lines。
 - 全屏：`StageApp.enterFs()` 先试 `FS.enter()`，失败 `FS.fill()` + `hint()`；`F` 键切换。
-- 控制台侧收到 `{type:'hello', from:'stage'}` → `onStageConnected()` 补推 state/lines；改排版走 `#stageStyle` 四格 → 写 `S.stage.style` → `Bus.send('state', UI.payload())`，舞台屏无需重开。
+- 控制台侧收到 `{type:'hello', from:'stage'}` → `onStageConnected()` 补推 state/lines；改排版走 `#stageStyle` 五格 → 写 `S.stage.style` → `Bus.send('state', UI.payload())`，舞台屏无需重开。
 
 ### 4. 多源逐字
 
@@ -234,7 +235,7 @@ node LiveLyricServer.js --port 17321 --no-open
 
 - `S.midiMap`：`{'note:60':'go'}`，持久化。
 - `S.mtcOut = {on, port}`：**`on` 不持久化**，`loadState` 里强制置 false，避免刷新后后台偷偷占端口；`port` 保留。
-- `S.stage = {screen, style}`：舞台屏目标屏，默认 `'auto'`；`style` 为四种排版 `a/b/c/d`，默认 `'a'`。
+- `S.stage = {screen, style}`：舞台屏目标屏，默认 `'auto'`；`style` 为五种排版 `a/b/c/d/k`，默认 `'a'`。
 - `S.useAmll`：默认 true。
 - `loadState` 对 `mtcOut` / `stage` 做 `DEF_STATE` 浅合并，`midiMap` 非对象时重置为 `{}`。
 
@@ -255,12 +256,21 @@ node LiveLyricServer.js --port 17321 --no-open
 - 待命与运行两态：预滚时当前行为 `…` 且剩余块隐藏；GO 后当前行 / 下一行 / 秒数连续更新，≤5 s 转黄。
 - 产物 217,443 B，SHA256 `8094F196867216551E2C78898403B242CE610EF5C1BF0975D640082F3AB185E9`。
 
+### v1.5.2 验证记录（同上环境）
+
+- 逐字（有 words）：注入每字 2 s 的逐字时间，`t=106.6` 时前 3 字 `100.0%`、第 4 字 `30.0%`、其余 `0.0%`，与 `{t:106,d:2}` 吻合。
+- 逐字（无 words，均分）：6 字 / 4 s，`t=1.9` 时第 3 字约 `85%`，截图呈字内左白右灰的 KTV 效果；下一行弱化小字正常。
+- 真实示例歌词：跑 18 s 采样 60 次，44 次有 `.kch` 节点且 `--p` 连续推进（其余为预滚空档）。
+- 跨窗口：控制台点「逐字」→ `#stageView` 变 `sv-k`；点「居中」→ `.kch` 清零、纯文本恢复，无残留。
+- 控制台 0 error / 0 warning；5 个回归测试全 PASS。
+- 产物 220,858 B，SHA256 `3E571BF11CB7AFBB274F407364252CA26D3CEB16C82C7679545AFF0F450CBA8B`。
+
 ## 当前能力速览
 
 - 11 种字幕样式：classic / karaoke / glow / bounce / vertical / minimal / type / neon / duo / marquee / persp；4 组组合预设。
 - 时间码源：LTC（自带解码器，跨零间隔判位 + bit cell 相位跟踪）、MTC（quarter/full frame 收发双向）、WS（断线指数退避重连 + 5 s 心跳）。
 - MIDI 遥控（v1.5.0）：note/CC，Learn 绑定，5 个动作，绑定持久化。
-- 舞台屏（v1.5.1）：独立第三窗口，只有当前行 / 下一行 / 到下一行剩余秒数；四种排版（居中 / 提词 / 上下 / 单行）控制台即点即换；独立目标屏与全屏。
+- 舞台屏（v1.5.2）：独立第三窗口，只有当前行 / 下一行 / 到下一行剩余秒数；五种排版（居中 / 提词 / 上下 / 单行 / 逐字），逐字按时间轴像卡拉 OK 点亮；独立目标屏与全屏。
 - 每首独立偏移、歌单连续累计（含每首间隔）、Cue 打点模式、`⌚` 绝对码歌词库导入导出。
 - 舞台可读性：字距 / 描边 / 阴影 / 镜面 / 倒计时 / 临时上屏；工程 JSON 导出导入。
 - 在线取词：网易云 / QQ（内置服务）+ LRCLIB / AMLL TTML（公网直取，v1.5.0），成功即写缓存，失败回退缓存。
@@ -309,7 +319,8 @@ node LiveLyricServer.js --port 17321 --no-open
 
 | 版本 | 日期 | 提交 | tag | 资产 |
 |---|---|---|---|---|
-| v1.5.1 | 2026-12-03 | 待填（舞台屏纯歌词 + 四排版） | 未发布 | — |
+| v1.5.2 | 2026-12-06 | 待填（舞台屏逐字排版） | 未发布 | — |
+| v1.5.1 | 2026-12-03 | `dab3516`（舞台屏纯歌词 + 四排版） | 未发布 | — |
 | v1.5.0 | 2026-12-03 | `f8bae4a`（功能） | `v1.5.0` | `LiveLyric-v1.5.0.zip`（120,448 B） |
 | v1.4.12 | 2026-11-22 | `82d216f` / `c705c4c`（发布） | `v1.4.12` → `c705c4c` | `LiveLyric-v1.4.12.zip`（100,047 B） |
 | v1.4.11 | 2026-11-21 | `e3b3550` | `v1.4.11` | — |
@@ -324,4 +335,4 @@ node LiveLyricServer.js --port 17321 --no-open
 
 ## 新项目第一条消息（可直接粘贴）
 
-> 接手 LiveLyric 项目。本地目录 `E:\AI\豆包\vj\LiveLyric`，仓库 https://github.com/glaypan/LiveLyric，当前 v1.5.1。先读 `README.md` 和 `HANDOFF.md`。源码只改 `src/_p1…_p9`，改完跑 `tools\build.ps1` 重拼 `LiveLyric.html`。不要动 VJ-Studio 的任何文件。
+> 接手 LiveLyric 项目。本地目录 `E:\AI\豆包\vj\LiveLyric`，仓库 https://github.com/glaypan/LiveLyric，当前 v1.5.2。先读 `README.md` 和 `HANDOFF.md`。源码只改 `src/_p1…_p9`，改完跑 `tools\build.ps1` 重拼 `LiveLyric.html`。不要动 VJ-Studio 的任何文件。
