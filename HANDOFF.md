@@ -12,16 +12,16 @@
 |---|---|
 | 本地目录 | `E:\AI\豆包\vj\LiveLyric` |
 | GitHub | https://github.com/glaypan/LiveLyric （公开） |
-| 当前版本 | v1.5.2（舞台屏纯歌词 + 五种排版，含卡拉 OK 逐字）；上一发布 v1.5.0 |
+| 当前版本 | v1.6.0（MIDI 自动化 + 第二歌词轨 + 监视墙 + 舞台字号/逐字叠加/CSV 映射/迁移提示 + Program 多轨引擎桌面版）；上一发布 v1.5.0 |
 | 最新 Release | https://github.com/glaypan/LiveLyric/releases/tag/v1.5.0 （资产 `LiveLyric-v1.5.0.zip`） |
-| 分支 | `main`，tag `v1.5.0`；`dab3516`（v1.5.1 舞台屏精简 + 四排版）；v1.5.2 已构建待发 |
-| 工作区状态 | v1.5.2 改动已提交（见下），未打 tag / 未发布（以 `git status` 为准） |
+| 分支 | `main`，tag `v1.5.0`；`dab3516`（v1.5.1）、`418375d`（v1.5.2）；v1.6.0 已构建并本地提交，未打 tag / 未发布 |
+| 工作区状态 | v1.6.0 已提交（见发行记录），未打 tag / 未发 Release |
 
 ## 目录结构
 
 | 路径 | 作用 |
 |---|---|
-| `LiveLyric.html` | **构建产物**，220,858 B（SHA256 `3E571BF1…BA8B`），不要手改（下次构建会覆盖） |
+| `LiveLyric.html` | **构建产物**，272,809 B（SHA256 `29B67382…FECB89`），不要手改（下次构建会覆盖） |
 | `src/_p1_head.html` | HTML 头、设计 token、基础布局 |
 | `src/_p2_css2.css` | 字幕样式、动画、11 套视觉风格、渐隐遮罩 |
 | `src/_p3_console_a.html` | 控制台界面上半（时间码源、MIDI 遥控、偏移、现场工具） |
@@ -31,16 +31,23 @@
 | `src/_p7_js_clock.js` | 时钟、`songRaw` / `songShift` / `nowSong`、时间码换算、MTC 收发、MIDI 总线与遥控 |
 | `src/_p8_js_out.js` | 投屏渲染、样式应用、渐隐/镜面/描边、舞台屏渲染（`StageApp`） |
 | `src/_p9_js_console.js` | 控制台交互、面板轮询、多源取词、CSV/SRT 入口、舞台屏开窗、LTC 解码与发生器 |
-| `tests/_test_*.js` | 5 个回归测试，`node tests\_test_clock.js` 直接跑，无第三方依赖 |
+| `tests/_test_*.js` | 5 个回归测试，`pwsh -File tools\test.ps1` 一把跑完（任一失败 exit 1），无第三方依赖 |
 | `tools/build.ps1` | 重拼构建脚本（九个片段按固定顺序拼接） |
-| `LiveLyricServer.js` | 本地服务：托管页面 + 网易云/QQ 歌词代理 + LTC WAV 生成（零依赖，无需 npm） |
+| `engine/src/{main,model,out,decode}.rs` | Rust 多轨引擎：JSON 协议主循环 / 轨模型与插值 / cpal 端点与混音 / symphonia 解码 |
+| `docs/ENGINE.md` | 引擎协议与时钟语义、构建、ASIO、限制（改动引擎必须同步它） |
+| `desktop/main.js` | Electron 主进程：页面服务复用、引擎 spawn、自写 WS 广播、两窗、IPC |
+| `desktop/mixer/index.html` | Program 调音台（设备/通道对/增益/声像/M/S/电平） |
+| `tools/{genwav,engine-selftest,ws-probe,e2e-desktop,probe-features,asio-probe}.mjs` | 测试 WAV 生成 + 引擎 20 项 + WS 格式 + 桌面端 18 项 + v1.6.0 新功能 19 项 + ASIO 分道/时钟 |
+| `tools/{build,test,package-desktop}.ps1` | 重拼 HTML / 跑 5 个测试 / 零依赖打桌面绿色包（`dist/`） |
+| `tests/fixtures/tc-lib-sample.json` | 内置测试夹具（3 首时间码歌词库），不再依赖网盘路径 |
+| `LiveLyricServer.js` | 本地服务：托管页面 + 网易云/QQ 歌词代理 + LTC WAV 生成 + `/api/mirror` 跨 origin 存档镜像（零依赖，无需 npm） |
 | `启动 LiveLyric.bat` | 一键启动（起服务并开默认浏览器） |
 | `debug-LiveLyric.bat` | 独立调试入口：独立 Edge profile（`%LOCALAPPDATA%\LiveLyricDebug\profile`）+ 端口 17321，脚本会先 `netstat` 检查，已在跑就只开窗口 |
 | `README.md` | 面向使用者的完整说明书 |
 | `CHANGELOG.md` | 逐版根因记录（v1.4.9 / v1.4.10 有详细实测数据） |
 | `LiveLyric-v1.x.x.zip` | 历史发行包，不入库（`.gitignore` 已排除） |
 
-根目录下的 `_p1…_p9`、`_test_*.js` 是早期工作残留副本，已被 `.gitignore` 排除，**以 `src/` 与 `tests/` 为准**，不要改副本。
+根目录下的 `_p1…_p9`、`_test_*.js` 是早期工作残留副本，**已于 2026-12-30 删除**（`.gitignore` 仍保留 `/_p*`、`/_test_*` 规则防止再拷回来），**以 `src/` 与 `tests/` 为准**。
 
 ## 构建命令
 
@@ -50,8 +57,8 @@ powershell -ExecutionPolicy Bypass -File tools\build.ps1
 ```
 
 - 只改 `src/_p1…_p9`，改完必须跑构建重拼 `LiveLyric.html`；直接改产物会在下次构建被覆盖。
-- 拼接用 `\n` 连接，以 **UTF-8 无 BOM** 写回，打印产物字节数。当前产物 220,858 B。
-- 已验证：v1.5.2 产物为 `3E571BF11CB7AFBB274F407364252CA26D3CEB16C82C7679545AFF0F450CBA8B`；v1.5.1 产物为 `8094F196867216551E2C78898403B242CE610EF5C1BF0975D640082F3AB185E9`；v1.5.0 产物为 `6FD038966BA23B9D081D34C96A8A969EB9190902C9608260F2F87B7B35A32E6F`；v1.4.12 产物为 `1EF83B9A…42C5`（177,862 B）；v1.4.11 发布产物为 `458CF0CCC5C7947838DBA7930225B21D2645D948EA4BBC3CD882B0E99D406552`；v1.4.10 产物为 `042B1E40…693830`。
+- 拼接用 `\n` 连接，以 **UTF-8 无 BOM** 写回，打印产物字节数。当前产物 245,372 B。
+- 已验证：**v1.6.0 最终产物 272,809 B / `29B6738238CC789E1827444495ECC7E97E8C26DB24FC673FF0B4C22D1BFECB89`（2026-12-30，连跑两次同哈希）**；v1.6.0 早前产物 `9C71B2E24D04379DA8CB46971793917E37DA77E9F7E489299DF33BC854EB6722`（245,372 B，2026-12-10 无引擎/桌面版时）；v1.5.2 产物为 `3E571BF11CB7AFBB274F407364252CA26D3CEB16C82C7679545AFF0F450CBA8B`；v1.5.1 产物为 `8094F196867216551E2C78898403B242CE610EF5C1BF0975D640082F3AB185E9`；v1.5.0 产物为 `6FD038966BA23B9D081D34C96A8A969EB9190902C9608260F2F87B7B35A32E6F`；v1.4.12 产物为 `1EF83B9A…42C5`（177,862 B）；v1.4.11 发布产物为 `458CF0CCC5C7947838DBA7930225B21D2645D948EA4BBC3CD882B0E99D406552`；v1.4.10 产物为 `042B1E40…693830`。
 - 也可用 pwsh 7 跑：`pwsh -ExecutionPolicy Bypass -File tools\build.ps1`。
 - **注意（本次修）**：`tools/build.ps1` 内含中文注释，原先是无 BOM 的 UTF-8，被 Windows PowerShell 5.1 按 ANSI 解码后引号被吞，报 `Missing closing ')'` 直接构建失败。已改为 UTF-8 **带 BOM**，5.1 与 pwsh 7 均能正常执行，产物字节与哈希不变。以后编辑此脚本请保留 BOM。
 - `build.ps1` 支持 `-OutFile` 参数输出到别处（默认仓库根的 `LiveLyric.html`）。
@@ -235,7 +242,9 @@ node LiveLyricServer.js --port 17321 --no-open
 
 - `S.midiMap`：`{'note:60':'go'}`，持久化。
 - `S.mtcOut = {on, port}`：**`on` 不持久化**，`loadState` 里强制置 false，避免刷新后后台偷偷占端口；`port` 保留。
-- `S.stage = {screen, style}`：舞台屏目标屏，默认 `'auto'`；`style` 为五种排版 `a/b/c/d/k`，默认 `'a'`。
+- `S.stage = {screen, style}`：舞台屏目标屏，默认 `'auto'`；`style` 为七种排版 `a/b/c/d/k/v/e`：居中/提词/上下/单行/逐字/竖排/双语，默认 `'a'`。
+- `S.midiAuto = {on, port, by}`（v1.6.0）：`on` 不持久化（同 `mtcOut`），`port` 存端口 id，`by` 以 `songKey()` 为键存事件数组 `{t, kind, ch, a, b}`。
+- `S.sub = {on, offset, target, title}`（v1.6.0）：第二轨开关 / 偏移 / 上屏位置（`out|stage|both`）；歌词本体在 **顶层 `LINES2`**，与 `LINES` 一起进存档与工程 JSON。
 - `S.useAmll`：默认 true。
 - `loadState` 对 `mtcOut` / `stage` 做 `DEF_STATE` 浅合并，`midiMap` 非对象时重置为 `{}`。
 
@@ -265,17 +274,96 @@ node LiveLyricServer.js --port 17321 --no-open
 - 控制台 0 error / 0 warning；5 个回归测试全 PASS。
 - 产物 220,858 B，SHA256 `3E571BF11CB7AFBB274F407364252CA26D3CEB16C82C7679545AFF0F450CBA8B`。
 
+### v1.6.0 机制（三块新面板）
+
+- **MIDI 自动化**（`_p9` 的 `MidiAuto`）：`list()` / `setList()` 读写 `S.midiAuto.by[songKey()]`；`start()` 走 `MidiHub.ensure()` 取输出端口（按 `S.midiAuto.port` 匹配 id 或 name，找不到退第一个）；`tick(now, running)` 由 `UI.tick()` 每帧调用，只处理 `prev < e.t ≤ now`，单帧跨度 > 1.5 s 视为跳转直接跳过；`fire()` 发 `0x90|ch / 0xB0|ch / 0xC0|ch`，Note 120 ms 后补 `0x80`。切歌时 `switchToSong()` 清 `lastSong` / `lastT` 并重绘列表。
+- **第二歌词轨**（`_p6` 的 `LINES2` + `_p8` 的 `subLineAt()` / `subWants()`）：`subLineAt(t)` 用 `indexAt(t + offset, LINES2)`，取不到返回空串；输出层 `#subTrk`（`--fs` 的 0.5 倍，压底部 8%）、舞台屏 `#svSub`（`1.5vw`，压左下）。`payload()` 与所有 `lines` 广播都带 `lines2`，输出层/舞台屏按 `msg.lines2` 更新，`state` 里也带。
+- **监视墙**（`_p8` 的 `OutApp.hb()` / `StageApp.hb()` + `_p9` 的 `Mon`）：两窗口每秒 `Bus.send('hb', {from, song, idx, txt, running, fs, bo})`；控制台 `Mon.seen()` 收、`Mon.refresh()` 渲染，`age > 3 s` 判离线并在标签上显示「信号中断 Ns」；另起 1 s 定时器强制刷新，保证没有新心跳时老化也会刷新。
+- 事件按曲目存、第二轨按工程存 —— 这是两者的边界，别混。
+
+### v1.6.0 验证记录（同上环境）
+
+- MIDI 触发（桩端口）：跨过 `3.20` 的 Note → `[0x91,64,100]`，120 ms 后 `[0x81,64,0]`；跨过 `1.50` 的 CC → `[0xB1,11,127]`；`tick(9.0)` 大跳不补发。
+- 列表与存档：加两条（`00:01.50 CH2 CC11=127` / `00:03.20 CH2 Note 64·100`），刷新后仍在，标签 `2 条`。
+- 第二轨：`on + target='both'` → 输出层 `#subTrk`（42.7 px，opacity 1）与舞台屏 `#svSub` 同时出字；切 `target='out'` → 舞台屏 `#svSub` 立即 `off`。
+- 监视墙：输出 + 舞台同时在线 → `2/2 在线`，两行绿点、行文本与时间码正确，未全屏显示 `WIN`。
+- 控制台 0 error / 0 warning；5 个回归测试全 PASS。
+- 产物 245,372 B，SHA256 `9C71B2E24D04379DA8CB46971793917E37DA77E9F7E489299DF33BC854EB6722`。
+
+## 桌面版：Program 多轨引擎（beta，随 v1.6.x 分包）
+
+网页侧的死结先说清：`AudioContext.destination.maxChannelCount` 恒为 2，`setSinkId` 只能整条元素换设备，所以「每轨送声卡不同通道」在浏览器里不可能实现。这一块整体搬到原生：
+
+- **`engine/`（Rust，llengine 0.2.0）**：cpal 0.15 + symphonia 0.5（mp3/flac/wav/aiff/pcm/isomp4，纯 Rust）+ serde_json。**一条 cpal Stream = 一块物理端点**；`Track` 用原子量 `ep`（`NO_EP=usize::MAX` 表示未指派）/ `slot`（起始通道）/ `mono` 定位到端点内通道；端点回调内混音。
+- **时钟**：`Shared.pos_us`（`AtomicU64` 微秒）单点推进，只有当前 master 端点（`Shared.master` = idx+1，运行时可变）推进它，其它端点每 buffer 读同一值。回调里**先用驱动时间戳算本缓冲区起点再混音**、混完写末尾（2026-12-25 修：旧顺序让音频比时钟晚一个 buffer）。采样按**时间取样**（`at(t)` 用 `t*rate` 线性插值），所以 44.1k 轨放 48k 端点上不漂、seek 只改时钟。到 `Shared.dur_us`（原子量，load/unload 后 `recalc_dur()` 重算）且 `stop_at_end` 时钳末尾、`playing=false`、发 `ended`。`play` 时位置已在结尾会先归零。`route` 到未打开端点只回 `err`，不改原路由。立体声 `slot` 在最后一对通道时右声道丢弃不回绕。
+- **实时安全**：所有可调量（gain/pan/mute/solo/ep/slot/mono/peak）原子化；音频回调只 `try_read()` 拿快照，拿不到就静音，绝不阻塞；`scratch` 复用、回调内无分配；声像用平衡律（居中 1.0/1.0，早前等功率律导致立体声居中掉 3 dB）。
+- **协议**：stdin/stdout 逐行 JSON。命令 `devices/open{ep}/close{ep}/load{name,path}/unload{id}/route{id,ep,slot,mono}/gain{id,db}/pan{id,v}/mute{id,v}/solo{id,v}/play/pause/stop/seek{sec}/state/quit`；事件 `ready/devices/opened/closed/loaded/unloaded/routed/gain/pan/mute/solo/playing/paused/stopped/seeked/state/tick(20Hz)/ended/err/stream_err/bye`。表计一律 dB，`-120` 为静音。完整文档见 `docs/ENGINE.md`。
+- **`desktop/`（Electron 26.6.10）**：选 26 是因为 27 起移除 macOS 10.13/10.14 支持（Mojave 最后可用主线）；Tauri 不可行——WKWebView 没有 Web MIDI，会打死遥控/MTC/MIDI 自动化。`main.js` 负责：探测并复用 `127.0.0.1:17321` 页面服务（否则用 `ELECTRON_RUN_AS_NODE` 起 `LiveLyricServer.js`）、spawn 引擎、**自写零依赖 WS 广播（只发不收，33 ms 一帧 `{"song":pos,"playing":bool}`，从 17322 起最多试 21 个端口）**、主窗 + 调音台窗、IPC（`env/devices/cmd/state/pickFiles/openMixer`）。`Menu.setApplicationMenu(null)`。
+- **与 HTML 的接法（未改任何 src）**：控制台把时间码源选「网络桥」、填 `ws://127.0.0.1:17322`，`_p7_js_clock.js` 的 `WsBridge` 已支持 `{"song":n}` → `Clock.feed(S.anchor+n)`。所以浏览器单文件模式完全不受影响：没有引擎就没有音频面板。
+- **`desktop/mixer/index.html`**：深色调音台。每轨：设备下拉（`min-width` 196 px）/ 通道对 / 增益 -60..+6 / 声像 -100..100（显示 L/R/C）/ M / S / 双格电平；顶栏大号时间码 `00:00.000 / 00:00.000` + ■▶⏸ + ws 药丸 + 刷新设备 + 加载音轨。
+
+### 桌面版验证记录（本机 Windows，Prism Sound WDM）
+
+- 引擎自测 `node tools\engine-selftest.mjs` **20/20 PASS**：A 0.5 振幅 → `-6.02 dB`、B 0.25 → `-12.04 dB`；slot0/slot1 分别取到 A/B；静音 A 后 ch0 `-120` 而 ch1 仍 `-12.04`；立体声 L0.8/R0.2 → `-1.94/-13.98`；-6 dB 增益 → `-7.94`；`mono` 只走 slot0；1.2 s 主时钟误差 <80 ms；暂停冻结；seek 2.0 正确；到结尾自动停。
+- WS 广播 `node tools\ws-probe.mjs`：连 `17322` 收 12 条，格式 `{song:number,playing:boolean}` 全对。
+- 桌面端到端 `node tools\e2e-desktop.mjs`（CDP 驱动真实 Electron）**18/18 PASS**：引擎在线、11 个设备、端点 3 = `Analog Out (1+2)` 2ch、4 轨装载、调音台 4 行、每行下拉 12 项且默认选中端点、点界面 `#bPlay` 后 pos 在走、端点电平 `-1.35/-12.04`、电平条 97.75%/79.93%、控制台切 ws 源成功、**歌词时钟 1x 跟随（delta 1.203）**、时间码锚点仍 `01:00:0x`、**暂停后歌词停下（Δ<0.12 s，证明跟引擎不跟墙钟）**。
+- 两个踩过的 UI bug：`$('engDot').className = 'dot ' + cond ? ...` 优先级错（永远 `dot ok`）→ 改显式三元；设备下拉初始为空（boot 时引擎未就绪）→ `ensureDevices()` 按 400 ms×12 兜底重试；M/S 换行 → `.ctl{flex-wrap:nowrap}` + 滑杆 94 px。
+
+### 桌面版已知限制
+
+- 整文件解码常驻内存（5 分钟立体声 ≈ 53 MB/轨），未做流式。
+- 多端点间无锁相：共享模式 ±10–30 ms 相位差；要严格对齐用 ASIO 单设备多通道或外部字时钟。
+- ASIO 已实编译并实测（2026-12-25 复测主时钟 1.201s / 1.200s；2026-12-24 用 `CPAL_ASIO_DIR` + `LIBCLANG_PATH` 编 `--features asio`）。**2026-12-30 真机 Prism 8ch 开流验证通过**：原先开不了是 `out.rs` 只支持 F32/I16、而 Prism ASIO 默认是 I32（不是被 VoiceMeeter 占用，VoiceMeeter 在本机只有 Stream Deck 插件进程，没有音频引擎）；补 I32/U16/F64 后 slot0/slot6 各 `-6.02 dB`、主时钟 1.208s / 墙钟 1.200s。
+- macOS 侧代码无平台专有调用，但**未在 10.14.6 真机编译运行**；2012 MBP 为 x64，CoreAudio 单设备可直接给 N 通道。
+- Windows 专业声卡在 WDM 下常被拆成多个 2 通道端点（Analog 1+2 / 3+4 / Headphone），多通道＝每端点一条流。
+- 桌面壳 2026-12-25 加固：`spawn`/`stdin` 都挂 `error` 监听（引擎缺失或异常退出不再崩主进程），`exit` 后置 `proc=null`、`engineAlive` 看 `exitCode`；`eng:devices` 改为等 `devices` 事件（1.5 s 超时回缓存）；调音台设备名/轨名做了 HTML 转义，切输出端点时未打开会先 `open`，加载后按 `state` 里新 id 挂路由（不再固定等 260 ms）。
+
+### 2026-12-25 审查修复记录（字幕侧）
+
+- **逐字错位根因**：TTML/AMLL 构建 `words` 时把空格滤掉、显示文本却保留空格 → 任何带空格的英文行逐字整体错一格。新增 `alignWordSegs()` 统一生成与显示文本逐字符一一对应的词表（空格记 `null` 占位），增强 LRC 同一函数；英文词标 `gw=1` **整词同步推进**，中文仍逐字。
+- **改参数投屏闪黑**：控制台 `UI.payload()` 不再带 `lines`；输出层/舞台屏只认 `'lines'` 消息，state 不再替换歌词数组引用（旧实现每次改样式/偏移都触发 240 ms 黑场淡入）。
+- **逐字性能**：`Renderer.updateWords` 与舞台 `kpSet` 加 0.5% 档去重；去掉逐字 `drop-shadow` 滤镜（改整行 `text-shadow`）与上下行 `blur`（改纯透明度）；`hud()` 写前比对。
+- **切音频**：`pause` + `running=false`，`currentTime=0` 改到 `loadedmetadata` 后设，旧 blob 延迟 2 s 回收。
+- **总线去重**：`Bus.listen` 对 BroadcastChannel 与 localStorage 轮询做原文去重，同一条 state/lines 不再处理两遍。
+- **舞台屏排版**：新增 `v` 竖排（`writing-mode: vertical-rl` + `text-orientation: upright`）与 `e` 双语（第二轨贴在当前行正下方静态排版）；纯文版式长句按 canvas 实际字宽均衡断成两行，优先断在标点/空格后。
+- 验收：`engine/.tmp/` 下临时脚本（不入库）parse-check 9/9、fix-check 6/6、ui-check 13/13；引擎自测 20/20、ASIO 探针时钟 1.201/1.200、桌面 e2e 18/18。
+
+### 2026-12-30 增补记录（v1.6.0 收尾）
+
+**舞台字号**：`#stageView` 引入 `--svu: min(1vw,1.78vh)` 与 `--svk: 1`，a/b/c/d/k/v/e 与 `.sv-left b` / `.sv-next .txt` / `.sv-sub` 全部字号改 `calc(var(--svu) * N * var(--svk))`；竖屏 `@media (orientation:portrait){--svu:1.15vh}`。控制台「字号倍率」滑杆写 `S.stage.scale`（0.7–1.5）→ `applyStyle()` 只在变化时写 `--svk` 并清断行缓存。4K 与 1080p 同观感，超宽不撑爆。
+
+**逐字叠加**：`.kch` 从 `.sv-k .sv-cur .kch` 提到 `.sv-cur .kch`；`StageApp.karaActive()` 决定当前版式是否逐字——`k` 恒真，`a/b/c/d` 看 `S.stage.kara !== false`，`v/e` 不叠加。`paintCur()` 的缓存 key 加入版式（`st + '|' + …`），非 k 版式用 `cutAt()` 找均衡断点并在那里插 `<br>`，逐字单元照常按时间点亮。
+
+**CSV 列映射**：`_p6` 新增 `csvNormHead()` / `csvMapFromHeader()` / `csvColHit()` / `detectCsvMap()` / `parseCSV(raw, map)`；`_p9` 的 `#csvFile` 处理器改成：常规形态（无表头、`map.t===0`、能解析出行）一键直进；否则 `showCsvMap()` 填充 `#csvColT/E/X` 下拉 + `#csvMapPreview` 前 3 行与总行数，`#btnCsvApply` 才 `applyCsv()` 落表（原 handler 里的 LINES/META/saveState/广播逻辑抽成 `applyCsv`）。表头文本只走 `textContent`。
+
+**屏幕热插拔**：`_p9` 新增 `ScreenWatch`（`screenschange` 事件 + 2 s 指纹比对：副屏 label/尺寸/坐标 + `screen.*` + `devicePixelRatio`），变化后重枚举、`renderSelect()`、广播 `state`。`ConsoleApp.init()` 里 `Cast.init()` 之后调用 `ScreenWatch.init()`。
+
+**跨 origin 迁移**：`LiveLyricServer.js` 加 `GET/POST /api/mirror`（落 `os.tmpdir()/livelyric-mirror.json`，8 MB 上限，缺 `state` 回 400，CORS 全开）；`_p6` 的 `saveState()` 末尾 `window.LyricMirror && push()`；`_p9` 的 `Migrate`（2.5 s 去抖 POST / GET 检测 / 提示文案 / `apply()` 还原 S+LINES+LINES2+META 并重放 state+lines），按钮 `#btnMigLoad` / `#btnMigSkip` 在「工程」卡片 `#migBox`。
+
+**引擎 I32**：`out.rs` 的采样格式 match 补 `I32` / `U16` / `F64`，回调骨架收成 `arm!` 宏；`tools/asio-probe.mjs` 收 `err` / `stream_err` 事件 fail-fast。
+
+**工程化**：根目录 15 个 `_p*` / `_test_*` 旧快照已删（`src/` 唯一真源）；`tests/fixtures/tc-lib-sample.json` 内置；5 个测试统一 `RESULT` + `process.exitCode`；新增 `tools/test.ps1`（汇总，失败 exit 1）与 `tools/package-desktop.ps1`（零依赖打包到 `dist/`，已 gitignore）；`tools/e2e-desktop.mjs` 截图加 `bringToFront` + 8 s 超时；`desktop/main.js` 支持 `LL_SHOT=1` 关后台节流。
+
+**验证**：构建 272,809 B / `29B6738…FECB89`（两次同哈希）；`tools/test.ps1` 5/5；引擎自测 20/20；ASIO Prism 8ch PASS；打包版 `dist/LiveLyric-Desktop-v1.6.0-win-x64`（80 files / 250,223,610 B；zip 105,591,721 B / `635017B16630FC4FFFF4E26B40D1A6248E7CA31B2CA1D7053CC8E43F2D5AC1BC`）上 e2e 18/18、`tools/probe-features.mjs` 19/19。
+
+**踩坑**：① Prism 开流失败的真因是 I32 未支持，`err` 事件没被探针接住，表现成「超时 / 驱动被占用」——以后加格式先看 `err`。② 打包版被遮挡时 `Page.captureScreenshot` 会永远等帧，必须 `bringToFront` + 超时 + `disable-backgrounding-occluded-windows`。③ 探针脚本用的 CDP WebSocket 不会自己关，末尾必须 `process.exit()`，否则 `node xxx.mjs` 跑完不返回。
+
 ## 当前能力速览
 
 - 11 种字幕样式：classic / karaoke / glow / bounce / vertical / minimal / type / neon / duo / marquee / persp；4 组组合预设。
 - 时间码源：LTC（自带解码器，跨零间隔判位 + bit cell 相位跟踪）、MTC（quarter/full frame 收发双向）、WS（断线指数退避重连 + 5 s 心跳）。
 - MIDI 遥控（v1.5.0）：note/CC，Learn 绑定，5 个动作，绑定持久化。
-- 舞台屏（v1.5.2）：独立第三窗口，只有当前行 / 下一行 / 到下一行剩余秒数；五种排版（居中 / 提词 / 上下 / 单行 / 逐字），逐字按时间轴像卡拉 OK 点亮；独立目标屏与全屏。
+- 舞台屏（v1.5.2）：独立第三窗口，只有当前行 / 下一行 / 到下一行剩余秒数；七种排版（居中 / 提词 / 上下 / 单行 / 逐字 / 竖排 / 双语），逐字按时间轴像卡拉 OK 点亮、英文整词同步推进，竖排为垂直列，双语把第二轨贴到当前行正下方，长句按字宽均衡断两行；独立目标屏与全屏。**v1.6.0 增**：字号按 `min(1vw,1.78vh)` 换算（竖屏 1.15vh）+ 0.7–1.5 倍率滑杆；居中/提词/上下/单行 可叠加逐字点亮；屏幕热插拔与 DPI 变化自动重算。
+- MIDI 自动化（v1.6.0）：按时间轴到点发 Note / CC / PC，事件按曲目存，跳转不补发，Note 自动松键。
+- 第二歌词轨（v1.6.0）：双语 / 和声独立一轨，独立偏移，可选上输出层 / 舞台屏 / 两边。
+- 监视墙（v1.6.0）：输出层与舞台屏每秒心跳，3 s 无回报转黄，带当前行 / 时间码 / 全屏标记。
+- Program 多轨引擎（beta）：Rust 原生 + Electron 26 桌面壳，一条流一块端点、每轨指派通道对、端点内混音、全局微秒主时钟；调音台可改增益/声像/静音/独奏并看电平；歌词走 WS 网络桥跟随。
 - 每首独立偏移、歌单连续累计（含每首间隔）、Cue 打点模式、`⌚` 绝对码歌词库导入导出。
 - 舞台可读性：字距 / 描边 / 阴影 / 镜面 / 倒计时 / 临时上屏；工程 JSON 导出导入。
 - 在线取词：网易云 / QQ（内置服务）+ LRCLIB / AMLL TTML（公网直取，v1.5.0），成功即写缓存，失败回退缓存。
 - 多源逐字（v1.5.0）：行级结果按 ID 自动补 AMLL 逐字，补不到静默维持行级。
-- CSV 导入 / SRT 导出（v1.5.0）。
+- CSV 导入 / SRT 导出（v1.5.0）；**列映射面板（v1.6.0）**：`歌词,起点` 这类列序自动猜列、可手改、先预览再应用。
+- 跨 origin 存档迁移（v1.6.0）：存档镜像到本地服务 `/api/mirror`，换端口/换机器第一次打开会提示「导入上一份」。
 - 界面日版 / 夜版 / 自动（v1.4.12），只切控制台与弹窗，投屏画面不受影响。
 - 投屏 / 全屏设置（v1.4.12）：副屏定位（Window Management API 或手动坐标）+ 三种全屏方式 + 失败自动铺满。
 
@@ -302,24 +390,20 @@ node LiveLyricServer.js --port 17321 --no-open
 
 ## 待办
 
-1. **根目录副本清理**：根目录 `_p*.html/css/js`、`_test_*.js` 是历史残留（`.gitignore` 已排除）。测试已全部改为读 `src/`，但副本仍留在磁盘上，容易误改。建议删除，或明确标注为「只读快照」。
-2. **测试夹具外部依赖**：`tests/_test_parse_tc.js` 仍读 `E:\BaiduNetdiskDownload\金老斯手搓提词器\4ROCK-歌词库(带时间码).json`，换机必挂。应裁一份小样本放进 `tests/fixtures/`，测试内改读相对路径。
-3. **测试退出码**：`_test_slot` / `_test_embed` / `_test_parse_tc` / `_test_rawsong` 只打印结果，不设 `process.exitCode`，无法用于自动检查。建议统一 `RESULT … PASS/FAIL` 并在失败时非零退出。
-4. **版本与发行**：v1.5.0 走完同一套流程（`APP_VER` + `<title>` → README/CHANGELOG/`RELEASE-v1.5.0.md` → 构建核对字节与哈希 → 5 文件 ZIP → commit + annotated tag + `gh release create`）。下个版本照抄。
-5. **真机验证缺口**：macOS Safari 的 `webkit` 前缀链与 `⌃⌘F`、真实双屏下的副屏与舞台屏落位、`getScreenDetails` 授权后的多屏枚举、**真实 MIDI 硬件（IAC / loopMIDI / 脚踏 / 打击垫）的 MTC 收发与遥控**、macOS 上舞台窗原生全屏——都只在本机 Windows + Playwright 单屏 + 桩端口环境验证过。上台前必须在目标 Mac / 现场设备上走一遍。
-6. **网易云逐字**：匿名态拿不到 `yrc`。现在靠 AMLL TTML 兜底，覆盖率取决于 AMLL 库；要更稳得带登录 cookie 走 eapi（服务端已留 EAPI 签名路径，尚未接登录态）。
-7. **跨 origin 迁移**：换端口/换机器没有自动搬迁提示，只能靠「导出工程 → 导入」。可在启动时检测「本 origin 无 state 但同机其它端口有缓存」并提示。
-8. **VJ-Studio 交叉核对**：v1.4.10 的 CHANGELOG 提到与 VJ-Studio v3.11.1 做过双软件对照，结论散落在当次对话里，没有形成文档。补一份对照结论到 README 或 `docs/`（**只写文档，不碰 VJ-Studio 的代码**）。
-9. **后台续航与多屏**：输出层与舞台屏都已加 rAF 节流兜底，但多显示器热插拔、窗口被拖到不同 DPI 屏时的字号重算尚未实测覆盖。
-10. **MTC 输出精度**：`setInterval(4ms)` 在 Windows 上实际调度粒度约 15.6 ms，靠「序号变化才发」不至于漂，但连续帧之间会有 ±1 帧抖动；若现场对抖动敏感，可改用 `AudioWorklet` 或 `requestAnimationFrame` + 高精度时间戳对照实测。
-11. **舞台屏字号**：现在按 `vw` 定，4K 竖屏 / 超宽比未专门适配；如需固定「主唱位 3 米可视」的物理字号，要引入屏幕物理尺寸换算。
-12. **CSV 边界**：只认「时间列在前 3 列」；列序不同（如 `歌词,起点`）会导入 0 行，需要手动调列序，后续可加列映射 UI。
+1. **版本与发行**：v1.6.0 已本地提交但**未打 tag / 未发 Release**（用户要求发版前先说一声）。发版流程：`APP_VER` + `<title>` → README/CHANGELOG/`RELEASE-v1.6.0.md` → 构建核对字节与哈希 → 5 文件 ZIP + `dist/LiveLyric-Desktop-v1.6.0-win-x64.zip` → commit + annotated tag + `gh release create`。
+2. **真机验证缺口**：macOS 10.14.6（引擎与 Electron 壳都还没在目标机编译运行）、真实双屏/异 DPI 下的副屏落位与舞台屏字号、`getScreenDetails` 授权后的多屏枚举、真实 MIDI 硬件（IAC / loopMIDI / 脚踏 / 打击垫）的 MTC 收发与遥控、macOS 上舞台窗原生全屏——都只在本机 Windows + 单屏 + 桩端口验证过。
+3. **网易云逐字**：匿名态拿不到 `yrc`，靠 AMLL TTML 兜底；要更稳得带登录 cookie 走 eapi（服务端已留签名路径，未接登录态）。
+4. **VJ-Studio 交叉核对**：v1.4.10 的 CHANGELOG 提到与 VJ-Studio v3.11.1 做过双软件对照，结论散落在当次对话里，没形成文档。补一份到 README 或 `docs/`（**只写文档，不碰 VJ-Studio 代码**）。
+5. **MTC 输出精度**：`setInterval(4ms)` 在 Windows 上实际粒度约 15.6 ms，靠「序号变化才发」不漂，但连续帧间有 ±1 帧抖动；敏感场合可改 `AudioWorklet` 或 rAF + 高精度时间戳。
+6. **桌面分发**：现在只有绿色包（`dist/…-win-x64.zip`，解压 250 MB / 压缩 105 MB），没做安装器、代码签名、自动更新；Electron 体积是主要成本，考虑过 Tauri 但 WKWebView 没有 Web MIDI，否决。
+7. **迁移镜像只有一份**：`/api/mirror` 只保留最近一次上报（覆盖写），没有历史多份；要「按工程回滚」得先区分出多份存档的键。
 
 ## 发行记录
 
 | 版本 | 日期 | 提交 | tag | 资产 |
 |---|---|---|---|---|
-| v1.5.2 | 2026-12-06 | 待填（舞台屏逐字排版） | 未发布 | — |
+| v1.6.0 | 2026-12-30 | `a9836a1`（MIDI 自动化 + 第二轨 + 监视墙 + 舞台字号/逐字叠加/CSV 映射 + Program 多轨引擎） | 未发布 | 本地绿色包 `dist/LiveLyric-Desktop-v1.6.0-win-x64.zip`（105,591,721 B，SHA256 `635017B1…5AC1BC`，未上传） |
+| v1.5.2 | 2026-12-06 | `418375d`（舞台屏逐字排版） | 未发布 | — |
 | v1.5.1 | 2026-12-03 | `dab3516`（舞台屏纯歌词 + 四排版） | 未发布 | — |
 | v1.5.0 | 2026-12-03 | `f8bae4a`（功能） | `v1.5.0` | `LiveLyric-v1.5.0.zip`（120,448 B） |
 | v1.4.12 | 2026-11-22 | `82d216f` / `c705c4c`（发布） | `v1.4.12` → `c705c4c` | `LiveLyric-v1.4.12.zip`（100,047 B） |
@@ -328,11 +412,13 @@ node LiveLyricServer.js --port 17321 --no-open
 ## 接手须知（约束）
 
 - 源码**只改 `src/_p1…_p9`**，改完跑 `tools\build.ps1` 重拼 `LiveLyric.html`，并核对字节数与哈希。
+- **唯一允许动 `LiveLyricServer.js` 的场景**：v1.6.0 加的 `/api/mirror`（跨 origin 迁移镜像）。其它服务端改动先问。
 - **不要动 VJ-Studio 的任何文件**（含其仓库、配置、运行时目录）。
-- 不要直接改 `LiveLyric.html`、不要改根目录副本。
-- 改完至少跑一遍 `tests\` 下的 5 个脚本，全部应输出 PASS / 期望值。
+- 不要直接改 `LiveLyric.html`、不要改根目录副本（根目录的 `_p*` / `_test_*` 已于 2026-12-30 删除，别再拷回来）。
+- 改完跑 `pwsh -File tools\test.ps1`（5 个测试，任一失败 exit 1）；动引擎再跑 `node tools\engine-selftest.mjs`；动桌面壳/打包再跑 `node tools\e2e-desktop.mjs` 与 `node tools\probe-features.mjs`（都需先起带 `--remote-debugging-port` 的 Electron，`CDP` 环境变量指过去）。
+- 打包：`pwsh -File tools\package-desktop.ps1` → `dist\LiveLyric-Desktop-v<ver>-win-x64\` 与同名 zip（`dist/` 已 gitignore，别入库）。
 - 提交前看一眼 `git status`，发行包 zip 不入库。
 
 ## 新项目第一条消息（可直接粘贴）
 
-> 接手 LiveLyric 项目。本地目录 `E:\AI\豆包\vj\LiveLyric`，仓库 https://github.com/glaypan/LiveLyric，当前 v1.5.2。先读 `README.md` 和 `HANDOFF.md`。源码只改 `src/_p1…_p9`，改完跑 `tools\build.ps1` 重拼 `LiveLyric.html`。不要动 VJ-Studio 的任何文件。
+> 接手 LiveLyric 项目。本地目录 `E:\AI\豆包\vj\LiveLyric`，仓库 https://github.com/glaypan/LiveLyric，当前 v1.6.0。先读 `README.md` 和 `HANDOFF.md`。源码只改 `src/_p1…_p9`，改完跑 `tools\build.ps1` 重拼 `LiveLyric.html`。不要动 VJ-Studio 的任何文件。

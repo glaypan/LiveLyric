@@ -40,7 +40,7 @@ function tcToSec(tc, fps) {
 function msToSec(s) { const v = parseFloat(s); return isFinite(v) ? v / 1000 : 0; }
 
 /* ---------- 状态 ---------- */
-const APP_VER = '1.5.2';
+const APP_VER = '1.6.0';
 const DEF_STATE = {
   style: 'classic', bg: 'none', fs: 100, lh: 150, ratio: '16:9',
   fps: 25, offset: 0, smooth: true, showTc: false, cap: true,
@@ -84,13 +84,23 @@ const DEF_STATE = {
   /* MTC 输出（v1.5.0）：把当前时间码按四分帧送出去，喂灯光台 / 录像 / 另一台提词器。
      on 不入档，每次刷新都从关开始，避免后台默默占着端口。 */
   mtcOut: { on: false, port: '' },
-  /* 舞台屏（v1.5.1）：第三窗口开在目标屏幕，只有歌词；style 是四种排版 a/b/c/d */
-  stage: { screen: 'auto', style: 'a' },
+  /* 舞台屏（v1.5.1）：第三窗口开在目标屏幕，只有歌词；style 是排版 a/b/c/d/k/v/e
+     v1.6.0 追加：kara 逐字点亮可叠加到 a/b/c/d（k 本身就是逐字）；scale 字号倍率 0.7–1.5 */
+  stage: { screen: 'auto', style: 'a', kara: true, scale: 1 },
+  /* MIDI 自动化（v1.6.0）：按歌曲秒挂事件，时钟走到就发出去。
+     by 以曲目名为键（songKey），切歌只跑本首的事件，不会串到别的歌。
+     port 存端口 id，换机器找不到就退回第一个输出端口。 */
+  midiAuto: { on: false, port: '', by: {} },
+  /* 第二歌词轨（v1.6.0）：双语翻译 / 和声 / 主持人提示。
+     自己的时间轴（LINES2）与偏移，target 决定上输出层、舞台屏还是两边都上 */
+  sub: { on: false, offset: 0, target: 'both', title: '' },
   /* 多源逐字（v1.5.0）：平台只给到行级时，按歌曲 ID 到 AMLL TTML 库补逐字 */
   useAmll: true
 };
 let S = Object.assign({}, DEF_STATE);
 let LINES = [];
+/* 第二轨歌词：与 LINES 同结构，独立解析、独立偏移，不参与主歌词的索引 */
+let LINES2 = [];
 let META = { title: '', artist: '', source: '' };
 const LS_STATE = 'livelyric.state.v1';
 const LS_BUS = 'livelyric.bus.v1';
@@ -98,9 +108,11 @@ const LS_BUS = 'livelyric.bus.v1';
 function saveState() {
   try {
     localStorage.setItem(LS_STATE, JSON.stringify({
-      S, LINES, META, savedAt: Date.now()
+      S, LINES, LINES2, META, savedAt: Date.now()
     }));
   } catch (e) { console.warn('save fail', e); }
+  /* 跨 origin 镜像（v1.6.0）：只有控制台会挂上 LyricMirror，输出层 / 舞台屏没有，自然不发 */
+  try { if (window.LyricMirror) window.LyricMirror.push(); } catch (e) { }
 }
 function loadState() {
   try {
@@ -117,6 +129,13 @@ function loadState() {
       S.cast = Object.assign({}, DEF_STATE.cast, (d.S.cast || {}));
       S.mtcOut = Object.assign({}, DEF_STATE.mtcOut, (d.S.mtcOut || {}));
       S.stage = Object.assign({}, DEF_STATE.stage, (d.S.stage || {}));
+      /* v1.6.0：老存档没有 midiAuto / sub，整体替换会丢键 */
+      S.midiAuto = Object.assign({}, DEF_STATE.midiAuto, (d.S.midiAuto || {}));
+      if (!S.midiAuto.by || typeof S.midiAuto.by !== 'object' || Array.isArray(S.midiAuto.by)) S.midiAuto.by = {};
+      S.midiAuto.on = false;                 // 端口每次重开，不沿用上次的开关
+      S.sub = Object.assign({}, DEF_STATE.sub, (d.S.sub || {}));
+      S.sub.offset = Math.max(-3000, Math.min(3000, Number(S.sub.offset) || 0));
+      if (!['out', 'stage', 'both'].includes(S.sub.target)) S.sub.target = 'both';
       /* 端口每次重开，不沿用上次的开关状态 */
       S.mtcOut.on = false;
       if (!S.midiMap || typeof S.midiMap !== 'object' || Array.isArray(S.midiMap)) S.midiMap = {};
@@ -124,6 +143,7 @@ function loadState() {
       if (!['day', 'night', 'auto'].includes(S.uiTheme)) S.uiTheme = 'night';
     }
     if (Array.isArray(d.LINES)) LINES = d.LINES;
+    if (Array.isArray(d.LINES2)) LINES2 = d.LINES2;
     if (d.META) META = Object.assign({ title: '', artist: '', source: '' }, d.META);
     return LINES.length > 0;
   } catch (e) { return false; }
@@ -144,14 +164,26 @@ const Bus = {
     try { localStorage.setItem(this.key(type), raw); } catch (e) { }
   },
   listen(cb) {
+    /* BroadcastChannel 与 localStorage 轮询是两条独立通道，同一条消息会从两边各到一次。
+       以前只记 localStorage 的已读，导致每条 state / lines 被处理两遍（输出层会重复重建）。
+       这里用一个近事表按「消息原文」去重，两条通道都先查再投递。 */
+    const recent = [];
+    const remember = s => { if (recent.indexOf(s) < 0) recent.push(s); if (recent.length > 32) recent.shift(); };
     if (this.ch) {
-      this.ch.onmessage = ev => { if (ev.data && ev.data.type) cb(ev.data); };
+      this.ch.onmessage = ev => {
+        const d = ev.data;
+        if (!d || !d.type) return;
+        let s = '';
+        try { s = JSON.stringify(d); } catch (e) { s = ''; }
+        if (s) { if (recent.indexOf(s) >= 0) return; remember(s); }
+        cb(d);
+      };
     }
     window.addEventListener('storage', ev => {
       if (ev.key && ev.key.indexOf(LS_BUS) === 0 && ev.newValue) {
         try {
           const m = JSON.parse(ev.newValue);
-          if (m && m.type) { this.seen[ev.key] = ev.newValue; cb(m); }
+          if (m && m.type) { this.seen[ev.key] = ev.newValue; remember(ev.newValue); cb(m); }
         } catch (e) { }
       }
     });
@@ -167,6 +199,8 @@ const Bus = {
         try { raw = localStorage.getItem(k); } catch (e) { continue; }
         if (!raw || self.seen[k] === raw) continue;
         self.seen[k] = raw;
+        if (recent.indexOf(raw) >= 0) continue;
+        remember(raw);
         try {
           const m = JSON.parse(raw);
           if (m && m.type) cb(m);
@@ -300,13 +334,55 @@ function parseLRC(raw) {
     }
     if (!tags.length) continue;
     const words = parseWordTags(rest, tags[0]);
-    const text = normLine(rest.replace(/<[^>]*>/g, ''));
+    const text = words ? words.text : normLine(rest.replace(/<[^>]*>/g, ''));
     if (!text) continue;
     for (let k = 0; k < tags.length; k++) {
       out.push({ t: tags[k] + offset, text: text, words: words ? words.words : null, wbase: words ? words.base : tags[k] + offset });
     }
   }
   return dedupeSort(out);
+}
+
+/* 把「分段（一段一个字 / 一个词）」规整成与显示文本逐字符一一对应的词表。
+   words[c] 必须和 text[c] 是同一个字符，否则逐字填充会整体错位：
+   - 空白合并成一个空格占位（记 null，不占时间），开头/结尾不留空格；
+   - 每个字带 gt / gd（所属段起止）与 gw（1 = 拉丁词，整词同步推进，不拆成逐字母拖尾）。
+   旧实现在 TTML 里把空格从词表删掉、显示文本却保留空格，任何带英文空格的句子都错一格。 */
+function alignWordSegs(segs) {
+  const chars = [];
+  const ws = [];
+  let emitted = false;
+  for (let s = 0; s < segs.length; s++) {
+    const seg = segs[s];
+    const next = s + 1 < segs.length ? segs[s + 1].t : 0;
+    const dur = Math.max(0.02, seg.dur || (s + 1 < segs.length ? next - seg.t : Math.max(0.25, String(seg.text || '').length * 0.18)));
+    const raw = Array.from(String(seg.text || ''));
+    const solid = raw.filter(ch => !/\s/.test(ch));
+    const n = solid.length;
+    if (!n) {
+      if (emitted && chars[chars.length - 1] !== ' ') { chars.push(' '); ws.push(null); }
+      continue;
+    }
+    const wordLike = n >= 2 && /^[A-Za-z0-9'’\-]+$/.test(solid.join(''));
+    let k = 0;
+    for (let i = 0; i < raw.length; i++) {
+      const ch = raw[i];
+      if (/\s/.test(ch)) {
+        if (emitted && chars[chars.length - 1] !== ' ') { chars.push(' '); ws.push(null); }
+        continue;
+      }
+      chars.push(ch);
+      ws.push({
+        c: ch,
+        t: seg.t + dur * (k / n), d: dur / n,
+        gt: seg.t, gd: dur, g: s, gw: wordLike ? 1 : 0
+      });
+      k++;
+      emitted = true;
+    }
+  }
+  while (chars.length && chars[chars.length - 1] === ' ') { chars.pop(); ws.pop(); }
+  return { text: chars.join(''), ws: ws };
 }
 
 /* 增强 LRC：<00:01.20>字 —— 标签表示该段起点 */
@@ -334,19 +410,10 @@ function parseWordTags(rest, lineStart) {
     }
   }
   if (buf) segs.push({ t: curT, text: buf });
-  const words = [];
-  let base = null;
-  for (let s = 0; s < segs.length; s++) {
-    const seg = segs[s];
-    const next = s + 1 < segs.length ? segs[s + 1].t : seg.t + Math.max(0.25, seg.text.length * 0.18);
-    if (base === null) base = seg.t;
-    const chars = Array.from(seg.text);
-    const dur = Math.max(0.02, next - seg.t);
-    for (let c = 0; c < chars.length; c++) {
-      words.push({ c: chars[c], t: seg.t + dur * (c / chars.length), d: dur / chars.length });
-    }
-  }
-  return { words: words, base: base };
+  if (!segs.length) return null;
+  const base = segs[0].t;
+  const al = alignWordSegs(segs);
+  return { words: al.ws, text: al.text, base: base };
 }
 
 function parseTTML(raw) {
@@ -363,20 +430,20 @@ function parseTTML(raw) {
       const dur = et ? Math.max(0, parseTimeStr(et) - t) : 0;
       const spans = p.querySelectorAll('span');
       let words = null;
+      let text = normLine(p.textContent);
       if (spans.length > 1) {
-        words = [];
+        /* 词表与显示文本必须同源：交给 alignWordSegs 统一规整空白并补空格占位，
+           旧实现把空格从词表里滤掉、文本里却留着，英文 TTML 逐字一律错一格 */
+        const segs = [];
         for (let s = 0; s < spans.length; s++) {
           const sp = spans[s];
           const st = sp.getAttribute('begin') ? parseTimeStr(sp.getAttribute('begin')) : t;
-          const se = sp.getAttribute('end') ? parseTimeStr(sp.getAttribute('end')) : st + 0.2;
-          const ch = Array.from(normLine(sp.textContent)).filter(x => x !== ' ');
-          const d = Math.max(0.02, se - st);
-          for (let c = 0; c < ch.length; c++) {
-            words.push({ c: ch[c], t: st + d * (c / ch.length), d: d / ch.length });
-          }
+          const se = sp.getAttribute('end') ? parseTimeStr(sp.getAttribute('end')) : 0;
+          segs.push({ t: st, dur: se > st ? se - st : 0, text: sp.textContent });
         }
+        const al = alignWordSegs(segs);
+        if (al.text) { text = al.text; words = al.ws; }
       }
-      let text = normLine(p.textContent);
       if (!text) continue;
       // 去掉空行与过短的气口
       out.push({ t: t, text: text, words: words });
@@ -442,22 +509,88 @@ function looksCsv(raw) {
   }
   return hit >= Math.min(2, probe.length) && hit >= 1;
 }
-function parseCSV(raw) {
+/* 列映射（v1.6.0）：表头或抽样推断出「起点列 / 终点列 / 歌词列」，全部 0 基，-1 = 不指定。
+   运营的表格常写成「歌词,起点」「序号,歌词,起点,终点」这类，光看前 3 列不够。 */
+function csvNormHead(s) {
+  return String(s == null ? '' : s).toLowerCase().replace(/[\s_\-—/\\（）()【】[\]]/g, '');
+}
+function csvMapFromHeader(cells) {
+  const m = { t: -1, e: -1, x: -1 };
+  cells.forEach((c, i) => {
+    const s = csvNormHead(c);
+    if (!s) return;
+    if (m.t < 0 && /^(起点|开始|起始|时间|时间轴|入点|起|start|time|tc|from|in)$/.test(s)) m.t = i;
+    else if (m.e < 0 && /^(终点|结束|截止|止|出点|end|to|out|dur|duration|时长)$/.test(s)) m.e = i;
+    else if (m.x < 0 && /^(歌词|文本|内容|唱词|字|lyric|lyrics|text|content|line|words?)$/.test(s)) m.x = i;
+  });
+  return m;
+}
+function csvColHit(rows, i, max) {
+  /* 某列在抽样行里「能解析成时间」的比例够高，就算时间列 */
+  const probe = rows.slice(0, max || 6);
+  if (!probe.length) return 0;
+  let hit = 0;
+  for (const r of probe) {
+    const c = csvSplit(r);
+    if (i < c.length && csvTime(c[i]) !== null) hit++;
+  }
+  return hit;
+}
+function detectCsvMap(raw) {
+  const rows = String(raw || '').replace(/\r\n?/g, '\n').split('\n').filter(r => r.trim());
+  const head = rows.length ? csvSplit(rows[0]) : [];
+  const hasHeader = head.length >= 2 && head.every(c => csvTime(c) === null);
+  const dataRows = hasHeader ? rows.slice(1) : rows;
+  const cols = rows.slice(0, 8).reduce((n, r) => Math.max(n, csvSplit(r).length), 0);
+  let map = hasHeader ? csvMapFromHeader(head) : { t: -1, e: -1, x: -1 };
+  const need = Math.max(1, Math.min(2, dataRows.length));
+  if (map.t < 0) {
+    for (let i = 0; i < cols && map.t < 0; i++) if (csvColHit(dataRows, i) >= need) map.t = i;
+  }
+  if (map.t >= 0 && map.e < 0 && map.t + 1 < cols && csvColHit(dataRows, map.t + 1) >= need) map.e = map.t + 1;
+  if (map.x < 0) {
+    /* 歌词列：既不是时间、也不是纯数字，且在抽样行里大多非空 */
+    const probeN = Math.max(1, dataRows.slice(0, 6).length);
+    for (let i = 0; i < cols && map.x < 0; i++) {
+      if (i === map.t || i === map.e) continue;
+      let ok = 0;
+      for (const r of dataRows.slice(0, 6)) {
+        const c = csvSplit(r);
+        const v = c[i];
+        if (v && csvTime(v) === null && !/^\d+$/.test(v)) ok++;
+      }
+      if (ok >= Math.max(1, probeN - 1)) map.x = i;
+    }
+  }
+  return { header: hasHeader, cols: cols, names: head, map: map };
+}
+function parseCSV(raw, map) {
   const out = [];
+  const strict = !!(map && map.t >= 0);
   const rows = String(raw || '').replace(/\r\n?/g, '\n').split('\n');
   for (const row of rows) {
     if (!row.trim()) continue;
     const cells = csvSplit(row);
     if (cells.length < 2) continue;
-    let ti = -1, ei = -1;
-    for (let i = 0; i < cells.length && i < 3; i++) {
-      if (csvTime(cells[i]) !== null) { if (ti < 0) ti = i; else if (ei < 0) ei = i; }
+    let ti = -1, ei = -1, xi = -1;
+    if (strict) {
+      ti = map.t;
+      ei = map.e == null ? -1 : map.e;
+      xi = map.x == null ? -1 : map.x;
+      if (ti >= cells.length) continue;
+    } else {
+      for (let i = 0; i < cells.length && i < 3; i++) {
+        if (csvTime(cells[i]) !== null) { if (ti < 0) ti = i; else if (ei < 0) ei = i; }
+      }
     }
     if (ti < 0) continue;                       // 表头或不带时间的行
     const t = csvTime(cells[ti]);
-    const end = ei >= 0 ? csvTime(cells[ei]) : null;
-    const text = normLine(cells.filter((c, i) => i !== ti && i !== ei).join(' '));
-    if (!text || !isFinite(t)) continue;
+    if (t === null || !isFinite(t)) continue;
+    const end = (ei >= 0 && ei < cells.length) ? csvTime(cells[ei]) : null;
+    const text = (xi >= 0 && xi < cells.length)
+      ? normLine(cells[xi])
+      : normLine(cells.filter((c, i) => i !== ti && i !== ei).join(' '));
+    if (!text) continue;
     const line = { t: Math.max(0, t), text: text };
     if (end != null && end > t) line.dur = Math.max(0.2, end - t);
     out.push(line);

@@ -112,6 +112,36 @@
       </div>
 
       <div class="card">
+        <div class="card-h"><h3>MIDI 自动化</h3><span class="tag" id="midiAutoTag">OFF</span></div>
+        <div class="row"><span class="lab">到点自动发送</span><span class="sw" id="swMidiAuto"></span></div>
+        <select id="midiAutoPort" style="margin-bottom:8px"><option value="">默认输出端口</option></select>
+        <div class="row"><span class="lab">时间（秒 或 码）</span></div>
+        <input id="meT" placeholder="留空 = 用当前时间码">
+        <div class="grid3" style="margin-top:6px">
+          <select id="meKind" title="事件类型">
+            <option value="note">Note</option>
+            <option value="cc">CC</option>
+            <option value="pc">PC</option>
+          </select>
+          <input id="meCh" type="number" min="1" max="16" value="1" title="通道 1-16" inputmode="numeric">
+          <input id="meA" type="number" min="0" max="127" value="60" title="音符 / CC 号 / 音色号" inputmode="numeric">
+        </div>
+        <div class="hint" style="margin-top:4px">左起：类型 · 通道 · 音符 / CC 号</div>
+        <div class="grid2" style="margin-top:6px">
+          <input id="meB" type="number" min="0" max="127" value="100" placeholder="力度 / 值" inputmode="numeric">
+          <button class="btn sm" id="btnEvtAdd">添加事件</button>
+        </div>
+        <div id="midiEvtList" class="mibinds" style="margin-top:8px">
+          <div style="padding:10px 0;font-size:11px;color:var(--mute);text-align:center">本首还没有事件</div>
+        </div>
+        <div class="grid2" style="margin-top:8px">
+          <button class="btn sm" id="btnEvtFromNow">用当前时间码</button>
+          <button class="btn sm" id="btnEvtClear">清空本首</button>
+        </div>
+        <div class="hint" style="margin-top:8px">事件挂在<span style="color:var(--acc)">当前这首</span>上：切歌只跑本首。Note 按下 120ms 后自动松开；CC 与 PC 直发。<span style="color:var(--acc)">跳到别处不会补发</span>，只跟着正常播放触发。</div>
+      </div>
+
+      <div class="card">
         <div class="card-h"><h3>对齐与偏移</h3><span class="tag" id="anchorTag">—</span></div>
         <div class="row"><span class="lab">帧率</span>
           <div class="seg" style="width:152px" id="fpsSeg">

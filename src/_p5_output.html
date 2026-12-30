@@ -4,6 +4,7 @@
       <div class="bglayer" id="bgLayer"></div>
       <div class="bg-scrim" id="bgScrim"></div>
       <div class="lyrwrap"><div class="lyrstack" id="stack"></div></div>
+      <div class="subtrk" id="subTrk"></div>
       <div class="cdwrap" id="cdWrap"><div class="cdval" id="cdVal">05:00</div></div>
       <div class="subwrap" id="subWrap"><div class="subtxt" id="subTxt"></div></div>
       <div class="outhud tl" id="hudTL"><span class="dot"></span><span id="hudSrc">INTERNAL</span><span class="dim">|</span><span id="hudState">STANDBY</span></div>
@@ -18,13 +19,14 @@
 </div>
 
 <!-- 舞台屏（?mode=stage）：乐手 / 主唱看的监视屏。只有歌词与剩余时间，
-     四种排版由 #stageView 上的 sv-a / sv-b / sv-c / sv-d 切换 -->
+     排版（居中/提词/上下/单行/逐字/竖排/双语）由 #stageView 上的 sv-* 类切换 -->
 <div id="stageView" class="sv-a">
   <div class="sv-main">
     <div class="sv-cur" id="svCur">—</div>
     <div class="sv-next"><span class="txt" id="svNext"></span></div>
   </div>
   <div class="sv-left" id="svLeftWrap"><b id="svLeft">--.-</b></div>
+  <div class="sv-sub" id="svSub"></div>
   <div class="sv-hint" id="svHint"></div>
 </div>
 

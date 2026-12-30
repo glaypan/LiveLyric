@@ -64,6 +64,25 @@
       </div>
 
       <div class="card">
+        <div class="card-h"><h3>第二歌词轨</h3><span class="tag" id="subTag">OFF</span></div>
+        <div class="row"><span class="lab">启用</span><span class="sw" id="swSub"></span></div>
+        <div class="row" style="margin-top:9px"><span class="lab">本轨偏移</span><span class="val" id="subOffVal">+0 ms</span></div>
+        <input type="range" id="subOffset" min="-3000" max="3000" step="50" value="0">
+        <div class="row" style="margin-top:7px"><span class="lab">上屏到</span></div>
+        <div class="seg" id="subTarget" style="margin-bottom:8px">
+          <button data-subt="out">输出</button>
+          <button data-subt="stage">舞台</button>
+          <button data-subt="both" class="on">两边</button>
+        </div>
+        <div class="grid2">
+          <button class="btn sm" id="btnSubImport">导入第二轨</button>
+          <button class="btn sm" id="btnSubClear">清空</button>
+        </div>
+        <input type="file" id="subFile" accept=".lrc,.txt,.ttml,.xml,.srt,.json" style="display:none">
+        <div class="hint" style="margin-top:8px" id="subHint">双语翻译 / 和声 / 提示语单独一轨：自己的时间轴与偏移，不动主歌词。<span style="color:var(--acc)">留空时间码按均分铺开</span>。</div>
+      </div>
+
+      <div class="card">
         <div class="card-h"><h3>描边 / 阴影</h3><span class="tag" id="fxTag">OFF</span></div>
         <div class="row"><span class="lab">描边宽度</span><span class="val" id="skVal">0 px</span></div>
         <input type="range" id="strokeW" min="0" max="10" step="1" value="0">
@@ -100,6 +119,21 @@
       </div>
 
       <div class="card">
+        <div class="card-h"><h3>监视墙</h3><span class="tag" id="monWallTag">—</span></div>
+        <div class="monwall" id="monWall">
+          <div class="monrow" data-mon="output"><span class="dot"></span>
+            <div class="mid"><div class="nm">输出层</div><div class="ln">未打开</div></div>
+            <div class="rt"><b>--</b></div>
+          </div>
+          <div class="monrow" data-mon="stage"><span class="dot"></span>
+            <div class="mid"><div class="nm">舞台屏</div><div class="ln">未打开</div></div>
+            <div class="rt"><b>--</b></div>
+          </div>
+        </div>
+        <div class="hint" style="margin-top:9px">两块屏每秒回报一次心跳：停在第几行、时间码、有没有掉全屏。超过 3 秒没回报就变黄 —— 黑屏、卡住、窗口被关，这里先看见。</div>
+      </div>
+
+      <div class="card">
         <div class="card-h"><h3>投屏 / 全屏</h3><span class="tag" id="castTag">—</span></div>
         <div class="row"><span class="lab">目标屏幕</span><span class="val" id="castInfo" style="font-size:10px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">跟随窗口所在屏</span></div>
         <select id="castScreen" style="margin-bottom:8px"><option value="auto">跟随窗口所在屏</option></select>
@@ -123,18 +157,24 @@
         <div class="row"><span class="lab">舞台屏（乐手/主唱）</span><span class="val" id="stageInfo" style="font-size:10px;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">跟随窗口所在屏</span></div>
         <select id="stageScreen" style="margin-bottom:8px"><option value="auto">跟随窗口所在屏</option></select>
         <div class="row"><span class="lab">舞台屏排版</span></div>
-        <div class="seg" id="stageStyle" style="margin-bottom:8px">
+        <div class="seg" id="stageStyle" style="margin-bottom:8px;flex-wrap:wrap">
           <button data-sv="a" class="on">居中</button>
           <button data-sv="b">提词</button>
           <button data-sv="c">上下</button>
           <button data-sv="d">单行</button>
           <button data-sv="k">逐字</button>
+          <button data-sv="v">竖排</button>
+          <button data-sv="e">双语</button>
         </div>
-        <div class="grid2">
+        <div class="grid2" style="margin-top:8px">
           <button class="btn sm" id="btnStageScan">刷新列表</button>
           <button class="btn sm primary" id="btnStageOpen">打开舞台屏</button>
         </div>
-        <div class="hint" style="margin-top:8px">舞台屏只有歌词：当前行 + 下一行 + 剩余时间。五种排版可随时切换，「逐字」像卡拉 OK 按时间轴逐字点亮。</div>
+        <div class="row" style="margin-top:10px"><span class="lab">逐字点亮（叠加）</span><span class="sw on" id="swStageKara"></span></div>
+        <div class="row"><span class="lab">字号倍率</span><span class="val" id="stageScaleVal">1.00×</span></div>
+        <input type="range" id="stageScale" min="70" max="150" step="5" value="100" style="width:100%">
+        <div class="hint" style="margin-top:8px">舞台屏只有歌词：当前行 + 下一行 + 剩余时间。七种排版可随时切换：「逐字」像卡拉 OK 按时间轴逐字点亮；打开「逐字点亮（叠加）」后，居中 / 提词 / 上下 / 单行也会逐字亮，不必切版式。「竖排」当前行进竖列，「双语」把第二轨贴到当前行正下方；长句会按字宽自动断成均衡两行。</div>
+        <div class="hint" style="margin-top:6px">字号按屏幕比例折算（超宽屏不会撑爆、竖装屏不会缩成一条），再用倍率微调：4K 远看上调，小监视器近看下调。</div>
       </div>
 
       <div class="card">
@@ -153,9 +193,29 @@
         </div>
         <input type="file" id="projFile" accept=".json,application/json" style="display:none">
         <input type="file" id="csvFile" accept=".csv,.tsv,.txt" style="display:none">
+        <div id="csvMap" class="csvmap">
+          <div class="cmh" id="csvMapHead">识别到 <b>?</b></div>
+          <div class="cmcols">
+            <label>起点列<select id="csvColT"></select></label>
+            <label>终点列<select id="csvColE"></select></label>
+            <label>歌词列<select id="csvColX"></select></label>
+          </div>
+          <pre class="csvprev" id="csvMapPreview"></pre>
+          <div class="cmbtns">
+            <button class="btn sm primary" id="btnCsvApply">按映射导入</button>
+            <button class="btn sm ghost" id="btnCsvCancel">取消</button>
+          </div>
+        </div>
+        <div id="migBox" class="hint" style="display:none;margin-top:9px;padding:8px 9px;border:1px solid var(--line2);border-radius:8px;background:var(--field)">
+          <div id="migInfo"></div>
+          <div style="display:flex;gap:6px;margin-top:7px">
+            <button class="btn sm primary" id="btnMigLoad">导入上一份存档</button>
+            <button class="btn sm ghost" id="btnMigSkip">不用</button>
+          </div>
+        </div>
         <div class="hint" style="margin-top:9px">导出包含歌词、样式、歌单与全部时间码设置，换机或换浏览器后导入即可还原。</div>
         <div class="hint" style="margin-top:6px">「镶嵌时间码」把这份歌词的相对时间轴按当前 <span style="color:var(--acc)">anchor</span> 转成 <span style="color:var(--acc)">⌚时:分:秒:帧</span> 库文本，导出后可直接给 QLab / 外部提词器导入。</div>
-        <div class="hint" style="margin-top:6px">CSV 每行「起点,终点,歌词」或「起点,歌词」，起点支持 <span style="color:var(--acc)">mm:ss.xx</span> 或秒；SRT 按当前时间轴导出，可直接拖进剪辑软件。</div>
+        <div class="hint" style="margin-top:6px">CSV 每行「起点,终点,歌词」或「起点,歌词」，起点支持 <span style="color:var(--acc)">mm:ss.xx</span> 或秒；列序不同（如「歌词,起点」）会自动弹出列映射，确认一次即可导入；SRT 按当前时间轴导出，可直接拖进剪辑软件。</div>
       </div>
     </div>
   </div>

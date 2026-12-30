@@ -23,6 +23,8 @@ const Renderer = {
     const h = this.frame.clientHeight || 800;
     const fs = Math.max(18, h * 0.088 * (S.fs / 100));
     this.stack.style.setProperty('--fs', fs.toFixed(1) + 'px');
+    /* 第二轨按 --fs 缩一号；变量放到 frame 上，两条歌词层都能算 */
+    this.frame.style.setProperty('--fs', fs.toFixed(1) + 'px');
     this.stack.style.setProperty('--lh', (S.lh / 100).toFixed(3));
     /* 字距：每种样式有自己的基准，再乘用户倍数（100 = 原样） */
     const baseTr = S.style === 'vertical' ? 0.18
@@ -73,6 +75,7 @@ const Renderer = {
   fill(idx) {
     const stack = this.stack;
     stack.innerHTML = '';
+    this._wP = [];
     const cap = S.cap;
     const from = cap ? -1 : 0;
     const to = cap ? 1 : 0;
@@ -131,6 +134,14 @@ const Renderer = {
     this.updateWords(time, idx);
   },
 
+  /* 一个字的填充进度 0..1。words[c] 由解析器保证与显示字符一一对应；
+     gw=1 表示整词同步推进（英文词不再被拆成逐字母拖尾）。 */
+  wordProgress(w, time, fallbackT) {
+    if (!w) return 1;
+    if (w.gw) return Math.min(1, Math.max(0, (time - w.gt) / Math.max(0.01, w.gd)));
+    return Math.min(1, Math.max(0, (time - (w.t == null ? fallbackT : w.t)) / Math.max(0.01, w.d || 0.01)));
+  },
+
   updateWords(time, idx) {
     if (idx < 0 || !this.curEl) return;
     const line = LINES[idx];
@@ -138,21 +149,22 @@ const Renderer = {
     const chars = this.curEl.children;
     if (!chars.length || !chars[0].classList.contains('char')) return;
     if (S.style !== 'karaoke') return;
+    /* 写前比对：0.5% 一档，没变就不碰 style（旧实现每帧对每个字无条件 setProperty，
+       叠加逐字渐变 + 滤镜，老机器上每帧重绘整行） */
+    const last = this._wP || (this._wP = []);
+    const put = (c, p) => {
+      const v = Math.round(p * 200) / 2;
+      if (last[c] === v) return;
+      last[c] = v;
+      chars[c].style.setProperty('--p', v.toFixed(1) + '%');
+    };
     const ws = line.words;
     if (!ws || !ws.length) {
       const n = chars.length;
       const p = Math.min(1, Math.max(0, (time - line.t) / Math.max(0.1, line.dur)));
-      for (let c = 0; c < n; c++) {
-        const local = Math.min(1, Math.max(0, (p * n) - c));
-        chars[c].style.setProperty('--p', (local * 100).toFixed(1) + '%');
-      }
+      for (let c = 0; c < n; c++) put(c, Math.min(1, Math.max(0, (p * n) - c)));
     } else {
-      for (let c = 0; c < chars.length; c++) {
-        const w = ws[c];
-        if (!w) { chars[c].style.setProperty('--p', '100%'); continue; }
-        const local = Math.min(1, Math.max(0, (time - w.t) / Math.max(0.01, w.d)));
-        chars[c].style.setProperty('--p', (local * 100).toFixed(1) + '%');
-      }
+      for (let c = 0; c < chars.length; c++) put(c, this.wordProgress(ws[c], time, line.t));
     }
   },
 
@@ -259,15 +271,21 @@ const Renderer = {
   hud(tc, srcName, stateName, showTc, locked) {
     const tl = $('#hudTL'), br = $('#hudBR');
     if (!tl) return;
+    /* 每帧调用：先比对再写，读数没变不碰 DOM */
+    const h = this._hud || (this._hud = {});
+    const put = (el, val) => { if (el && h[el.id] !== val) { h[el.id] = val; el.textContent = val; } };
     tl.style.display = 'flex';
-    br.style.display = showTc ? 'flex' : 'none';
-    $('#hudSrc').textContent = srcName || 'INTERNAL';
+    const bd = showTc ? 'flex' : 'none';
+    if (h.brDisp !== bd) { h.brDisp = bd; br.style.display = bd; }
+    put($('#hudSrc'), srcName || 'INTERNAL');
     const st = $('#hudState');
-    st.textContent = stateName || 'STANDBY';
+    const stTxt = stateName || 'STANDBY';
+    if (h.hudState !== stTxt) { h.hudState = stTxt; st.textContent = stTxt; }
     /* 外部时间码失锁时把状态标红，台上扫一眼就能看见 */
-    st.style.color = (locked === false) ? '#ff5a5a' : '';
-    $('#hudTc').textContent = tc;
-    $('#hudFps').textContent = S.fps + 'FPS';
+    const stColor = (locked === false) ? '#ff5a5a' : '';
+    if (h.stateColor !== stColor) { h.stateColor = stColor; st.style.color = stColor; }
+    put($('#hudTc'), tc);
+    put($('#hudFps'), S.fps + 'FPS');
   },
 
   /* 倒计时与临时上屏：独立于歌词层，不参与歌词渲染的换行判断 */
@@ -300,6 +318,22 @@ const Renderer = {
     }
   }
 };
+
+/* =====================================================================
+   第二歌词轨（v1.6.0）
+   双语翻译 / 和声 / 提示语：自己的时间轴（LINES2）与偏移，取不到就空着，
+   绝不回退去显示主歌词 —— 两条轨的内容本来就是两回事。
+   ===================================================================== */
+function subLineAt(t) {
+  if (!(S.sub && S.sub.on) || !LINES2.length) return '';
+  const tt = t + (Number(S.sub.offset) || 0) / 1000;
+  const i = indexAt(tt, LINES2);
+  return i >= 0 ? LINES2[i].text : '';
+}
+function subWants(where) {
+  const v = (S.sub && S.sub.target) || 'both';
+  return v === 'both' || v === where;
+}
 
 /* =====================================================================
    输出窗口主循环
@@ -348,6 +382,7 @@ const OutApp = {
   snap: { song: 0, tc: 0, running: false, locked: false, at: 0 },
   blackout: false,
   linesRef: null,
+  _sub: null,
 
   init() {
     Renderer.init();
@@ -360,6 +395,7 @@ const OutApp = {
       const t = this.now();
       Renderer.render(t, this.blackout);
       Renderer.overlay();
+      this.renderSub(t);
       const tc = secToTc(this.nowTc(t), S.fps);
       const ext = S.src !== 'internal';
       const st = !this.snap.running ? 'STANDBY' : (ext && this.snap.locked ? 'RUN · LOCK' : (ext ? 'RUN · FREE' : 'RUN'));
@@ -399,6 +435,30 @@ const OutApp = {
     };
     document.addEventListener('fullscreenchange', onFsChange);
     document.addEventListener('webkitfullscreenchange', onFsChange);
+    /* 监视墙心跳：每秒一条，控制台靠它判断这块屏还在不在、停在哪一行 */
+    setInterval(() => this.hb(), 1000);
+    this.hb();
+  },
+
+  hb() {
+    const t = this.now();
+    const idx = LINES.length ? indexAt(t) : -1;
+    Bus.send('hb', {
+      from: 'output', song: t, idx: idx, running: !!this.snap.running,
+      fs: FS.isNative(), bo: !!this.blackout,
+      txt: idx >= 0 ? LINES[idx].text : ''
+    });
+  },
+
+  /* 第二轨：内容变了才写 DOM，帧循环里每帧比一次字符串比改 textContent 便宜 */
+  renderSub(t) {
+    const el = $('#subTrk');
+    if (!el) return;
+    const txt = subWants('out') ? subLineAt(t) : '';
+    if (this._sub === txt) return;
+    this._sub = txt;
+    el.textContent = txt;
+    el.classList.toggle('on', !!txt);
   },
 
   now() {
@@ -426,18 +486,16 @@ const OutApp = {
     } else if (msg.type === 'state') {
       const prevStyle = S.style, prevBg = S.bg, prevRatio = S.ratio;
       if (msg.S) S = Object.assign({}, DEF_STATE, msg.S);
-      if (msg.lineCount !== undefined) { /* lines come via full */ }
-      if (Array.isArray(msg.lines)) {
-        LINES = msg.lines;
-        META = msg.meta || META;
-        Renderer.build();
-      }
+      if (Array.isArray(msg.lines2)) LINES2 = msg.lines2;
+      /* 歌词只认 'lines' 消息：state 里若也带 lines，每次改样式/偏移都会换成一个新数组，
+         Renderer 的换歌淡入（LINES !== lastLinesRef）就被误触发，投屏整屏闪黑 240ms。 */
       if (prevStyle !== S.style) { Renderer.build(); }
       if (prevBg !== S.bg) Renderer.setBackground();
       if (prevRatio !== S.ratio) Renderer.layout();
       Renderer.applyStyle();
     } else if (msg.type === 'lines') {
       LINES = msg.lines || [];
+      if (Array.isArray(msg.lines2)) LINES2 = msg.lines2;
       META = msg.meta || META;
       Renderer.build();
     } else if (msg.type === 'blackout') {
@@ -481,7 +539,7 @@ const OutApp = {
 /* =====================================================================
    舞台屏（v1.5.2）
    第三窗口，给乐手 / 主唱：只有当前行、下一行和到下一行的剩余时间。
-   五种排版（居中 / 提词 / 上下 / 单行 / 逐字）靠 #stageView 上的 sv-* 类切换，
+   排版（居中 / 提词 / 上下 / 单行 / 逐字 / 竖排 / 双语）靠 #stageView 上的 sv-* 类切换，
    样式键在 S.stage.style，控制台改完随 state 一起推过来。
    ===================================================================== */
 const StageApp = {
@@ -496,6 +554,9 @@ const StageApp = {
     requestAnimationFrame(loop);
     /* 后台节流兜底：舞台屏被切到后台时 rAF 会停，定时器接着刷 */
     setInterval(() => { if (Date.now() - (this.lastRaf || 0) > 200) this.frame(); }, 120);
+    /* 监视墙心跳：舞台屏在后台被节流时，这条仍按秒走 */
+    setInterval(() => this.hb(), 1000);
+    this.hb();
     document.addEventListener('keydown', e => {
       if (e.key === 'f' || e.key === 'F') this.enterFs();
       if (e.key === 'Escape' && FS.isNative()) FS.exit();
@@ -504,20 +565,49 @@ const StageApp = {
     this.frame();
   },
 
-  /* 排版：a 居中双行 / b 提词 / c 上下 / d 单行 / k 逐字 */
+  /* 排版：a 居中双行 / b 提词 / c 上下 / d 单行 / k 逐字 / v 竖排 / e 双语 */
+  stageStyle() { return (S.stage && S.stage.style) || 'a'; },
+
   applyStyle() {
     const v = document.getElementById('stageView');
     if (!v) return;
-    const want = 'sv-' + ((S.stage && S.stage.style) || 'a');
-    if (v.dataset.sv === want) return;
+    /* 字号倍率（v1.6.0）：控制台随时推过来；只在变化时写一次，不跟每帧抢样式 */
+    const k = String((S.stage && S.stage.scale) || 1);
+    if (v.dataset.svk !== k) {
+      v.dataset.svk = k;
+      v.style.setProperty('--svk', k);
+      this._v = {}; this._kKey = null; this._ccKey = '';
+    }
+    const want = 'sv-' + this.stageStyle();
+    const kara = this.karaActive() ? '1' : '0';
+    if (v.dataset.sv === want && v.dataset.kara === kara) return;
     v.dataset.sv = want;
+    v.dataset.kara = kara;
     v.className = want;
     /* 换版式后 svCur 可能是纯文本也可能是逐字 span，缓存全部作废，下一帧重建 */
     this._v = {};
     this._kKey = null;
   },
 
-  isKaraoke() { return ((S.stage && S.stage.style) || 'a') === 'k'; },
+  isKaraoke() { return this.stageStyle() === 'k'; },
+
+  /* 逐字点亮：k 版式天生逐字；a/b/c/d 在「逐字点亮（叠加）」打开时也逐字，不必换版式。
+     竖排 / 双语不叠加：竖排是列方向填充、双语要给第二轨留位置，硬叠会互相打架。 */
+  karaActive() {
+    const st = this.stageStyle();
+    if (st === 'k') return true;
+    if (S.stage && S.stage.kara === false) return false;
+    return st === 'a' || st === 'b' || st === 'c' || st === 'd';
+  },
+
+  hb() {
+    const t = this.now();
+    const idx = LINES.length ? indexAt(t) : -1;
+    Bus.send('hb', {
+      from: 'stage', song: t, idx: idx, running: !!this.snap.running,
+      fs: FS.isNative(), txt: idx >= 0 ? LINES[idx].text : ''
+    });
+  },
 
   now() {
     if (!this.snap.running) return this.snap.song;
@@ -533,9 +623,11 @@ const StageApp = {
       this.snap.at = msg.t || Date.now();
     } else if (msg.type === 'state') {
       if (msg.S) S = Object.assign({}, DEF_STATE, msg.S);
-      if (Array.isArray(msg.lines)) { LINES = msg.lines; META = msg.meta || META; this._v = {}; }
+      /* 同 OutApp：歌词只走 'lines' 消息，state 不带 lines，否则每次改参数都会清缓存重建 */
+      if (Array.isArray(msg.lines2)) LINES2 = msg.lines2;
     } else if (msg.type === 'lines') {
       LINES = msg.lines || [];
+      if (Array.isArray(msg.lines2)) LINES2 = msg.lines2;
       META = msg.meta || META;
       this._v = {};
     }
@@ -556,9 +648,16 @@ const StageApp = {
     const idx = LINES.length ? indexAt(t) : -1;
     const cur = idx >= 0 ? LINES[idx] : null;
     const nxt = idx >= 0 ? (LINES[idx + 1] || null) : (LINES[0] || null);
-    if (this.isKaraoke()) this.paintCur(cur, t);
+    if (this.karaActive()) this.paintCur(cur, t);
     else this.textCur(cur);
     this.setText('svNext', nxt ? nxt.text : '');
+    /* 第二轨（双语 / 和声）：压左下，只在这块屏被选中时显示 */
+    const subTxt = subWants('stage') ? subLineAt(t) : '';
+    if (this._sub !== subTxt) {
+      this._sub = subTxt;
+      const sb = document.getElementById('svSub');
+      if (sb) { sb.textContent = subTxt; sb.classList.toggle('on', !!subTxt); }
+    }
 
     /* 剩余时间：有下一行就到下一行起点，末行给到本行结束 */
     let left = 0;
@@ -589,7 +688,8 @@ const StageApp = {
       const el = document.getElementById('svCur');
       if (el) { el.textContent = ''; el.classList.remove('dim'); }
     }
-    this.setText('svCur', cur ? cur.text : (LINES.length ? '…' : '—'));
+    const el0 = document.getElementById('svCur');
+    this.setText('svCur', cur && el0 ? this.wrapBalanced(cur.text, el0) : (cur ? cur.text : (LINES.length ? '…' : '—')));
     const el = document.getElementById('svCur');
     if (el) {
       const wantDim = !cur;
@@ -597,12 +697,65 @@ const StageApp = {
     }
   },
 
+  /* 长行断成两行：按实际字宽测量，优先落在标点或空格后，且两行尽量等长。
+     浏览器自带的折行会在中文词中间硬断，主唱一眼扫过去容易卡壳。
+     返回值只在文本/宽度/字号变化时重算（按 key 缓存）。 */
+  _wc: null,
+  _cc: -1,
+  /* 均衡断点：返回断在第几个字（-1 = 不断）。纯文本版式插 \n，逐字版式插 <br>，共用同一套测量 */
+  cutAt(s, el) {
+    const maxPx = el && el.clientWidth || 0;
+    if (!el || maxPx < 80 || String(s).length < 9) return -1;
+    const cs = window.getComputedStyle ? getComputedStyle(el) : null;
+    if (!cs) return -1;
+    const key = 'C|' + cs.fontSize + '|' + cs.fontWeight + '|' + cs.fontFamily + '|' + cs.letterSpacing + '|' + maxPx + '|' + s;
+    if (this._ccKey === key) return this._cc;
+    let cut = -1;
+    const cv = this._mc || (this._mc = document.createElement('canvas'));
+    const c = cv.getContext('2d');
+    try {
+      c.font = (cs.fontWeight || '800') + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+      const ls = parseFloat(cs.letterSpacing) || 0;
+      const chars = Array.from(s);
+      const total = c.measureText(s).width + ls * chars.length;
+      if (total > maxPx) {
+        const half = total / 2;
+        let acc = 0;
+        for (let i = 0; i < chars.length - 1; i++) {
+          acc += c.measureText(chars[i]).width + ls;
+          if (acc >= half) { cut = i + 1; break; }
+        }
+        if (cut > 0 && cut < chars.length) {
+          /* 在均衡点附近找标点 / 空格，优先断在标点后 */
+          const PUNC = '，。、；：！？,.;:!?…—）)】」』 ';
+          for (let d = 0; d <= 3; d++) {
+            const a = cut + d, b = cut - d;
+            if (a < chars.length - 1 && PUNC.indexOf(chars[a - 1]) >= 0) { cut = a; break; }
+            if (b > 1 && PUNC.indexOf(chars[b - 1]) >= 0) { cut = b; break; }
+          }
+        } else cut = -1;
+      }
+    } catch (e) { cut = -1; }
+    this._ccKey = key; this._cc = cut;
+    return cut;
+  },
+  wrapBalanced(text, el) {
+    const s = String(text == null ? '' : text);
+    if (!el || s.length < 9 || s.indexOf('\n') >= 0) return s;
+    const cut = this.cutAt(s, el);
+    if (cut <= 0 || cut >= s.length) return s;
+    const chars = Array.from(s);
+    return chars.slice(0, cut).join('').replace(/\s+$/, '') + '\n' + chars.slice(cut).join('').replace(/^\s+/, '');
+  },
+
   /* 逐字版式：像 KTV，唱到哪亮到哪。
      有 words 用逐字时间；没有就按行进度把整行均分到每个字（和观众层的兜底一致） */
   paintCur(line, t) {
     const el = document.getElementById('svCur');
     if (!el) return;
-    const key = line ? 'L' + line.t + '|' + line.text : 'N';
+    const st = this.stageStyle();
+    /* 版式进 key：同一行在「逐字」与「逐字叠加」下结构不同，必须重建 */
+    const key = st + '|' + (line ? 'L' + line.t + '|' + line.text : 'N');
     if (!this._kOn || this._kKey !== key) {
       this._kOn = true; this._kKey = key;
       el.textContent = '';
@@ -610,9 +763,12 @@ const StageApp = {
       if (el.classList.contains('dim') !== wantDim) el.classList.toggle('dim', wantDim);
       this._kChars = null; this._kp = [];
       if (!line) { el.textContent = LINES.length ? '…' : '—'; return; }
+      /* a/b/c/d 叠加逐字时仍要均衡断两行：断点插 <br>，逐字单元照样按时间点亮 */
+      const cut = st === 'k' ? -1 : this.cutAt(line.text, el);
       const frag = document.createDocumentFragment();
       const chars = [];
-      Array.from(line.text).forEach(ch => {
+      Array.from(line.text).forEach((ch, i) => {
+        if (i === cut) frag.appendChild(document.createElement('br'));
         const sp = document.createElement('span');
         sp.className = 'kch';
         sp.textContent = ch === ' ' ? '\u00A0' : ch;
@@ -632,15 +788,14 @@ const StageApp = {
       for (let c = 0; c < n; c++) this.kpSet(chars, c, Math.min(1, Math.max(0, p * n - c)));
     } else {
       for (let c = 0; c < n; c++) {
-        const w = ws[c];
-        this.kpSet(chars, c, !w ? 1 : Math.min(1, Math.max(0, (t - w.t) / Math.max(0.01, w.d))));
+        this.kpSet(chars, c, Renderer.wordProgress(ws[c], t, line.t));
       }
     }
   },
 
-  /* 每字的填充进度只写变化的那几个，60fps 下别整行重排 */
+  /* 每字的填充进度只写变化的那几个，60fps 下别整行重排；0.5% 一档，肉眼无差 */
   kpSet(chars, c, p) {
-    const v = (p * 100).toFixed(1) + '%';
+    const v = (Math.round(p * 200) / 2).toFixed(1) + '%';
     if (this._kp[c] === v) return;
     this._kp[c] = v;
     chars[c].style.setProperty('--p', v);

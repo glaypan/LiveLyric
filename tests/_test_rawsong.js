@@ -20,8 +20,11 @@ const a = run('internal', 2500), b = run('ws', 2500), c = run('internal', 0);
 console.log('internal + 2500ms →', a.toFixed(2), '（期望 12.30）');
 console.log('ws       + 2500ms →', b.toFixed(2), '（期望 9.80）');
 console.log('internal + 0ms    →', c.toFixed(2), '（期望 12.30）');
-console.log('RESULT', JSON.stringify({
+const checks = {
   internalKeepsRaw: Math.abs(a - 12.3) < 0.01,
   externalSubtracts: Math.abs(b - 9.8) < 0.01,
   zeroIsZero: Math.abs(c - 12.3) < 0.01,
-}));
+};
+const ok = Object.values(checks).every(Boolean);
+console.log('RESULT', JSON.stringify(checks), ok ? 'PASS' : 'FAIL');
+process.exitCode = ok ? 0 : 1;

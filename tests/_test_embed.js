@@ -40,3 +40,4 @@ const ok = back.length === 3
   && Math.abs(back[2].t - 13.152) < f
   && back[1].text === '第二行' && back[2].text === '第三行';
 console.log('RESULT', ok ? 'PASS' : 'FAIL', '| 首行码', ctx.s2t(3600, 30), '| 第三行码', ctx.s2t(3600 + 13.152, 30));
+process.exitCode = ok ? 0 : 1;

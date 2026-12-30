@@ -64,3 +64,4 @@ const a = wallAt305.nowSong(), b = loaded.nowSong(), c = noAudio.nowSong();
 const okA = Math.abs(a - 12.3) < 0.1, okB = Math.abs(b - 12.3) < 0.1, okC = Math.abs(c - 305) < 1;
 const okD = Math.abs(dRaw - 12.3) < 0.1 && Math.abs(dSong - 14.8) < 0.1;
 console.log('RESULT', JSON.stringify({ A: okA, B: okB, C: okC, D: okD }), (okA && okB && okC && okD) ? 'PASS' : 'FAIL');
+process.exitCode = (okA && okB && okC && okD) ? 0 : 1;

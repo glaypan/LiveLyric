@@ -24,3 +24,18 @@ desktop.ini
 .vscode/
 .idea/
 node_modules/
+
+# Rust 引擎构建物与测试音频
+engine/target/
+engine/.tmp/
+
+# 桌面壳运行日志与验收截图
+desktop/.run.log
+desktop/.run.log.err
+desktop/.shot*.png
+
+# 探针临时日志
+.asio-probe.log
+
+# 桌面版绿色包（打包产物走 Release，不入库）
+/dist/

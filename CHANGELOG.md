@@ -1,5 +1,166 @@
 # 更新日志
 
+## 未发布 — v1.6.0（舞台字号 / CSV 列映射 / 逐字叠加 / ASIO I32 / 工程化与打包）2026-12-30
+
+### 新：舞台屏字号按屏换算 + 倍率
+
+- 字号从写死 `Nvw` 改成 `calc(var(--svu) * N * var(--svk))`，`--svu = min(1vw, 1.78vh)`：16:9 保持原观感，**4K 与 1080p 同比例**，超宽比不再把字撑爆，竖屏走 `@media (orientation:portrait){--svu:1.15vh}` 单独一档。
+- 右栏「字号倍率」滑杆 `0.7–1.5`（`S.stage.scale`），写 `--svk`：远看上调、小监视器下调，改完舞台屏立刻跟。
+
+### 新：逐字点亮可叠加
+
+- `.kch` 规则从 `.sv-k .sv-cur .kch` 提升为 `.sv-cur .kch`，新增开关 `S.stage.kara`（默认开）：**居中 / 提词 / 上下 / 单行**四种排版也能逐字亮，不必切到「逐字」版式。
+- 叠加时仍保留均衡断行：`paintCur()` 用 `cutAt()` 找断点并在那儿插 `<br>`，逐字单元照常按时间点亮。
+- 竖排与双语**不叠加**：竖排是列方向填充、双语要给第二轨留位置，硬叠会互相打架。
+
+### 新：CSV 列映射
+
+- `csvNormHead()` / `csvMapFromHeader()` / `csvColHit()` / `detectCsvMap()`：识别表头（起点/开始/时间/start/time/tc/in、终点/结束/end/dur、歌词/文本/text/lyric），无表头时按抽样找时间列。
+- `parseCSV(raw, map)` 支持严格映射（`map.t/e/x`，0 基，-1 不指定）；无 `map` 时保持旧的「前 3 列自动识别」。
+- 控制台：常规形态（无表头、起点在第 1 列、能解析出行）**一键直进不打扰**；列序不同 / 带表头才摊开「列映射」面板（三列下拉 + 前 3 行预览 + 总行数），确认应用才换上。
+- 修复：表头文本走 `textContent`，不拼 HTML（用户文件内容不进 DOM 结构）。
+
+### 新：屏幕热插拔与 DPI 重算
+
+- `ScreenWatch`：`getScreenDetails()` 的 `screenschange` 事件优先，不支持则退化成 2 s 一次的指纹比对（副屏插拔 / 改分辨率 / 跨屏拖动改 DPR 都能抓到）。
+- 变化后重枚举副屏、广播 `state`，输出层与舞台屏按新尺寸重算断行与字号（`cutAt` 缓存 key 含 `fontSize` / `maxPx`，DPI 变了自然失效）。
+
+### 新：跨 origin 存档迁移提示
+
+- localStorage 按 origin 隔离，端口 17321 → 17331、或者换机器，存档就「看不见」。
+- 服务端（`LiveLyricServer.js`）新增 `GET/POST /api/mirror`：存一份 `{meta:{origin,savedAt,lines,title}, state}` 到 `os.tmpdir()/livelyric-mirror.json`（不进仓库、不污染工作区），上限 8 MB，缺 `state` 回 400。
+- 控制台存档 2.5 s 去抖上报（只有控制台挂 `window.LyricMirror`，输出层 / 舞台屏不发）；新 origin 启动、自己又没有存档时，在「工程」卡片里提示来源 origin / 时间 / 行数 / 标题，一键导入并重放 `state` + `lines`。
+- 这是**唯一一处**超出「只改 `src/_p1…_p9`」的改动：迁移提示必须要有服务端落盘配合，已同步写进 `HANDOFF.md` 的接手须知。
+
+### 修复：Prism ASIO 打不开（真机验证暴露）
+
+- 根因不是驱动被占：ASIO 下 `Prism Sound USB Audio Class 2.0` 的默认配置是 **I32**，`out.rs` 只处理 F32 / I16，直接回 `err: 采样格式 I32 暂不支持`。而 `tools/asio-probe.mjs` 只等 `opened`，于是表现成「开流超时」，很容易误判成 VoiceMeeter 占着驱动。
+- 补 I32 / U16 / F64 三种输出，回调骨架抽成 `arm!` 宏（三处 `render` / `meters_update` 不会改漏）。
+- `asio-probe.mjs` 接 `err` 事件 fail-fast 并打印原因；`stream_err` 单独打印，不再静默。
+- 真机结果：8 通道 open 成功，`slot=0` 峰值 `-6.02 dB`、`slot=6` 峰值 `-6.02 dB`（其余 `-120`），主时钟 1.208 s / 墙钟 1.200 s（差 8 ms）。
+
+### 工程化
+
+- **删根目录 15 个历史副本**（9 个 `_p*` + 5 个 `_test_*`，均与 `src/` 不一致；连带删掉了同样被 glob 匹配的 `_probe_eapi.js`）。`src/` 是唯一真源。
+- **测试夹具内置**：`tests/fixtures/tc-lib-sample.json`（3 首、46,995 B），`_test_parse_tc.js` 不再依赖 `E:\BaiduNetdiskDownload\...`。
+- **测试统一退出码**：5 个测试都打 `RESULT … PASS/FAIL` 并设 `process.exitCode`；新增 `tools/test.ps1` 逐个跑并汇总，任一失败 `exit 1`。
+- **零依赖打包**：新增 `tools/package-desktop.ps1`，把 Electron dist + `desktop/` 壳 + `llengine.exe` + `LiveLyricServer.js` + `LiveLyric.html` 拼成绿色包，产出 `dist/LiveLyric-Desktop-v<ver>-win-x64/` 与同名 zip 并打印 files/bytes/sha256；`.gitignore` 加 `/dist/`。
+- **打包版 e2e 不再卡死**：`tools/e2e-desktop.mjs` 的截图加 `Page.bringToFront` + 8 s 超时（超时打 `SKIP`）；`desktop/main.js` 加 `LL_SHOT=1` 时关掉后台节流开关，窗口被遮挡也能出帧。
+
+### 验证
+
+- 构建可复现：连跑两次 `tools/build.ps1` 同字节同哈希；产物 272,809 B，SHA256 `29B6738238CC789E1827444495ECC7E97E8C26DB24FC673FF0B4C22D1BFECB89`。
+- `tools/test.ps1` 5/5 PASS（exit 0）；引擎自测 20/20；`tools/asio-probe.mjs` Prism 8 通道全 PASS。
+- 打包版（`dist/LiveLyric-Desktop-v1.6.0-win-x64`）e2e **18/18 PASS**，功能探针 `tools/probe-features.mjs` **19/19 PASS**（逐字叠加出 span 并点亮、倍率 1.3× 让字号从 96.6 px → 125.6 px、怪表列映射自动猜出 `起点=第2列 / 歌词=第1列` 并导入 3 行、镜像同 origin 可读、别 origin 存档提示并一键导入）。
+- 未做：macOS 10.14.6 真机（引擎与壳都还没在目标机上编译运行过）。
+
+## 未发布 — 代码审查修复 + 字幕显示改进（2026-12-25）
+
+### 修复：音频引擎（`engine/`）
+
+- **音频回调不再拿轨列表读锁**：尾端钳位用的最长轨时长改存 `Shared.dur_us`（原子量，`load/unload` 后 `recalc_dur()` 重算），不再在实时线程里 `tracks.read()` 等 `load/unload` 的写锁。
+- **混音与时钟对齐**：回调先用驱动时间戳算出本缓冲区**起点**再取样混音，混完才写末尾；旧顺序每段音频比时钟晚一个 buffer（ASIO 3–10 ms / WASAPI 10–20 ms）。ASIO 探针复测主时钟 1.201 s / 1.200 s。
+- **`route` 到未打开端点**只回 `err`，不改该轨原有 `ep/slot`（旧实现报错后仍把 `ep` 写成 `None`，换一下调音台下拉框就静音）。
+- **master 端点关闭后**自动改选剩余端点里第一块当 master（`Shared.master` 原子 idx，回调里判）；时钟不再停走。
+- **播完再按播放**：`play` 时位置已在结尾先归零，不再秒回 `ended`。
+- **立体声最后一对通道**：`slot = ch-1` 时右声道丢弃，不再 `% ch` 回绕到 ch0 串音。
+
+### 修复：桌面壳（`desktop/`）
+
+- `spawn` / `stdin` 都挂 `error` 监听；引擎二进制缺失或异常退出不再让主进程崩；`exit` 后 `proc=null`，`engineAlive` 看 `exitCode`。
+- `eng:devices` 改为等 `devices` 事件返回（1.5 s 超时回缓存），不再固定 sleep 250 ms。
+- 调音台：设备名 / 轨名做了 HTML 转义；切「输出端点」到未打开的设备时先 `open` 再 `route`；加载音轨后轮询 `state` 等新 id 出现再挂路由（不再固定等 260 ms）。
+
+### 修复与改进：字幕显示
+
+- **逐字对齐根因**：TTML / AMLL 的词表滤掉了空格、显示文本却保留 → 英文带空格的行逐字整体错一格、末字直接跳 100%。新增 `alignWordSegs()` 统一生成与显示文本逐字符对应的词表（空格 `null` 占位）；增强 LRC 同用，修掉多空格 / 尾空格错位。
+- **英文整词推进**：`words[c]` 带 `gt/gd/gw`，拉丁词整词同一进度点亮，中文仍逐字。
+- **改任何参数投屏不再闪黑**：`UI.payload()` 不再带 `lines`；输出层 / 舞台屏只认 `'lines'` 消息，state 不再替换歌词数组引用。
+- **逐字性能**：输出层与舞台的 `--p` 写入按 0.5% 档去重；去掉逐字 `drop-shadow` 滤镜（整行一个 `text-shadow`）与上下行 `blur`（改纯透明度）；`hud()` 写前比对。
+- **切音频**：先 `pause` + `running=false`，`currentTime=0` 改到 `loadedmetadata` 后设，旧 blob 延迟 2 s 回收。
+- **总线去重**：`Bus.listen` 对 BroadcastChannel 与 localStorage 轮询做原文去重，同一条消息不再处理两遍。
+- **舞台屏新排版**：`v` 竖排（`vertical-rl` + `upright`）与 `e` 双语（第二轨贴到当前行正下方静态排版），共七种；纯文版式长句按 canvas 实际字宽均衡断成两行，优先标点 / 空格。
+- 外部源「对齐本行」加 `clampOffset` 上限。
+
+### 验证
+
+- 引擎自测 20/20、ASIO 探针时钟 1.201/1.200、桌面 e2e 18/18、5 个 JS 回归测试 PASS。
+- 临时验收（`engine/.tmp/`，不入库）：解析对齐 9/9、引擎修复 6/6、CDP 界面（竖排/双语/断行/逐字整词/输出层不闪黑）13/13。
+- 未在 macOS 10.14.6 真机验证；WAAPI 合成层方案未采用（Chromium 116 下 `--p` 自定义属性动画不上合成线程，收益仅剩省 JS 写样式，已由去重覆盖）。
+
+## 未发布 — Program 多轨引擎（beta）
+
+**网页永远拿不到多通道声卡，所以这一块搬到了原生。**
+
+浏览器实测：`AudioContext.destination.maxChannelCount` 恒为 2，`<audio>.setSinkId()` 只能把整条元素换到另一块设备，没法把单轨送到「这块声卡的第 3、4 路」。所以新增两个目录，**HTML 单文件模式不受任何影响**（没有引擎就没有音频面板）。
+
+### 新：`engine/`（Rust，llengine 0.2.0）
+
+- cpal 0.15 + symphonia 0.5（mp3/flac/wav/aiff/pcm/isomp4，纯 Rust，无 C 依赖）+ serde_json。
+- **一条 cpal Stream = 一块物理端点**；每轨用 `ep` / `slot` / `mono` 指派到端点内的通道位置，端点回调里混音。
+- 主时钟单点：`Shared.pos_us`（`AtomicU64` 微秒）只由 master 端点推进，其它端点每 buffer 读同一值；采样按时间取样（`t*rate` 线性插值），44.1k 轨放 48k 端点不漂，seek 只改时钟。
+- 可调量全部原子化，音频回调只 `try_read()` 快照、拿不到就静音，不阻塞音频线程；回调内零分配。
+- 声像改**平衡律**：早前等功率律下立体声居中会掉 3 dB。
+- 到最长轨末尾自动停并发 `ended`。
+- stdin/stdout 逐行 JSON 协议（`devices/open/close/load/unload/route/gain/pan/mute/solo/play/pause/stop/seek/state/quit`），20 Hz `tick`。协议细节见 `docs/ENGINE.md`。
+- ASIO 后端（`--features asio`，`LL_HOST=asio` 启用）。SDK 用 Steinberg 官方直链、`CPAL_ASIO_DIR` + `LIBCLANG_PATH` 即可编；单端点拿到 8 通道（Prism ASIO），通道对指派实测精确。主时钟改用驱动硬件时间戳（`OutputCallbackInfo::timestamp().playback`），ASIO 下 1.189 s / 1.200 s 墙钟。
+
+### 新：`desktop/`（Electron 26.6.10）
+
+- 选 26 的硬理由：27 起移除 macOS 10.13/10.14 支持，26 是最后一个能跑 Mojave 的主线（用户目标机为 2012 MBP / 10.14.6）。Tauri 不可行——WKWebView 没有 Web MIDI，会打死遥控/MTC/MIDI 自动化。
+- 主进程职责：复用或拉起 `127.0.0.1:17321` 页面服务、spawn 引擎、**自写零依赖 WebSocket 广播（33 ms 一帧 `{"song":pos,"playing":bool}`，从 17322 起最多试 21 个端口）**、主窗 + 调音台窗、原生选文件对话框。
+- 歌词侧不改一行代码：控制台把时间码源选「网络桥」、填那个 `ws://`，`WsBridge` 的 `{"song":n}` 已经能喂 `Clock`。
+- 调音台（`desktop/mixer/index.html`）：每轨设备下拉 / 通道对 / 增益 -60..+6 / 声像 / M / S / 双格电平，顶栏大号时间码 + 走带 + ws 地址。
+
+### 验证
+
+- 引擎自测 **20/20 PASS**（电平 -6.02 / -12.04 dB、slot 分道、静音只影响本路、立体声 -1.94/-13.98、增益 -7.94、mono 只走 slot0、主时钟 1.2 s 误差 <80 ms、暂停冻结、seek、到结尾自动停）。
+- WS 格式 12 条全对；桌面端到端 **18/18 PASS**（真实 Electron + CDP：4 轨装载、点界面播放、端点电平、**歌词 1x 跟随引擎**、**暂停后歌词立刻停**）。
+- 修掉两个前端 bug：`className = 'dot ' + cond ? ...` 运算符优先级导致指示灯永远绿；引擎未就绪时设备下拉为空（改 400 ms×12 自动重试）。
+
+### 已知限制
+
+整文件解码驻留内存（5 分钟立体声 ≈ 53 MB/轨）；多端点无锁相（共享模式 ±10–30 ms）；master 端点关闭后时钟停走；真机 Prism ASIO 8 通道因被 VoiceMeeter 占用未复测；macOS 侧未在 10.14.6 真机编译运行。
+
+## v1.6.0 — 2026-12-10
+
+**补上演出链路的三处断点：时间轴能发 MIDI、歌词能上两轨、两块屏能互相看见。**
+
+### 新：MIDI 自动化
+
+- 左栏新增「MIDI 自动化」：填时间（秒或 `mm:ss.xx`，留空取当前码）+ 类型（Note / CC / PC）+ 通道 + 数据，加进当前曲目的事件表。
+- 播放时按时间轴发出去：`tick(now)` 只处理 `prev < e.t ≤ now` 的事件，所以到拍点自动切音色、切效果器、触发灯光，不用手按。
+- **跳转不补发**：单帧跨度 > 1.5 s（对齐、拖时间码、切歌）直接跳过，按一下「下一行」不会把中间几十条事件一口气喷给设备。
+- Note 发出后 120 ms 自动补 Note Off；事件按曲目存（`S.midiAuto.by[songKey]`），切歌自动换表。
+- 端口可单独选（`S.midiAuto.port`），与 MTC 输出互不影响；插拔设备后下拉即时刷新。
+
+### 新：第二歌词轨
+
+- 右栏新增「第二歌词轨」：导入 LRC / TTML / SRT / 纯文本，独立偏移（±3000 ms），独立选择上屏到「输出 / 舞台 / 两边」。
+- 输出层压在画面底部（主歌词 0.5 倍字号、透明度 0.68）；舞台屏压左下，避开右下剩余秒数。
+- 取不到行就空着，**不回退去显示主歌词** —— 两条轨的内容本来就是两回事。
+- 导入时不让解析器改写主标题（`[ti:]` / `⌚` 库标题只影响第二轨自己的名字）。
+
+### 新：监视墙
+
+- 输出层与舞台屏每秒回报一次心跳（`hb`：第几行、行文本、歌曲秒、是否全屏、是否清屏）。
+- 右栏「监视墙」两张卡片：在线绿点 + 当前行 + 时间码 + `FULL/WIN`；超过 3 s 无心跳转黄并显示「信号中断 Ns」。
+- 心跳走现有跨窗口总线，不占端口。
+
+### 工程侧
+
+- `DEF_STATE` 增 `midiAuto` / `sub`；存档与工程导出都带上 `LINES2`，导入老工程不会丢键。
+- `payload()` 增 `lines2`；所有 `lines` 广播同步带上第二轨，输出层与舞台屏按 `msg.lines2` 增量更新。
+- 构建产物 245,372 字节，SHA256 `9C71B2E2…6722`。
+
+### 验证
+
+- 事件触发用桩端口核过：`tick(3.0→3.15→3.30)` 跨过 `3.20` 的 Note，发出 `[0x91,64,100]`，120 ms 后补 `[0x81,64,0]`；再 `tick(9.0)` 大跳不补发。
+- 第二轨：控制台开「两边」→ 输出层 `#subTrk` 与舞台屏 `#svSub` 同时出字，字号为主歌词的 0.5 倍；切「仅输出」→ 舞台屏 `#svSub` 立刻隐藏。
+- 监视墙：开输出 + 舞台后两行均 `2/2 在线`，关掉窗口后 3 s 转黄显示中断秒数。
+- 刷新后第二轨与事件表都还在（`LINES2` 与 `midiAuto.by` 已入档）。
+- 控制台 0 error / 0 warning；5 个回归测试全 PASS。
+
 ## v1.5.2 — 2026-12-06
 
 **舞台屏加第五种排版「逐字」：按时间轴像卡拉 OK 那样一个字一个字点亮。**

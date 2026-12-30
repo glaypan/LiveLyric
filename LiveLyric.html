@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LiveLyric v1.5.2 · 实时歌词同步系统</title>
+<title>LiveLyric v1.6.0 · 实时歌词同步系统</title>
 <style>
 :root{
   --bg:#0A1014; --bg2:#0D1418; --panel:#111A1E; --panel2:#172126;
@@ -171,28 +171,34 @@ input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;hei
   animation:learnPulse 1.2s ease-in-out infinite}
 @keyframes learnPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,92,108,.22)}50%{box-shadow:0 0 0 4px rgba(255,92,108,.10)}}
 
-/* ---- 舞台屏（v1.5.1 / v1.5.2 加逐字）----
+/* ---- 舞台屏（v1.5.1 / v1.5.2 加逐字 / v1.6.0 加竖排与双语）
    第三窗口：乐手 / 主唱看的监视屏。只要歌词，别的都去掉。
-   五种排版靠 #stageView 上的 sv-a/b/c/d/k 切换，共用一套排版变量，
-   不复制五份规则。 */
+   排版靠 #stageView 上的 sv-a/b/c/d/k/v/e 切换，共用一套排版变量，不复制多份规则。 */
 #stageView{position:fixed;inset:0;z-index:9999;display:none;color:#EAF2F6;
+  /* --svu：按 16:9 折算的字号单位；--svk：控制台倍率（0.7–1.5），由脚本写 */
+  --svu:min(1vw,1.78vh);--svk:1;
   background:radial-gradient(120% 100% at 50% -10%,#0A1114 0%,#050708 52%,#000 100%)}
+/* 竖装屏（4K 竖屏 / 副屏竖放）：按高度算，否则 1vw 太小、字瘦成一条 */
+@media (orientation:portrait){#stageView{--svu:1.15vh}}
 body.is-stage #stageView{display:block}
 body.is-stage .app,body.is-stage .out,body.is-stage #toast{display:none}
 body.is-stage{background:#000}
 
-/* 当前行：舞台上一眼看清的字，不做字距游戏，也不描边 */
-.sv-cur{font-size:5.4vw;font-weight:800;line-height:1.18;letter-spacing:.004em;
+/* 当前行：舞台上一眼看清的字，不做字距游戏，也不描边。
+   字号基准 --svu = 按 16:9 折算的「一个单位」：横屏取 min(1vw,1.78vh)，超宽屏（21:9）
+   不会因为 vw 大而把字撑爆；竖屏（1080×1920、4K 竖装）改用高度换算，字不再缩成一条。
+   --svk 是控制台给的倍率（0.7–1.5），4K 远看或小监视器近看各取所需。 */
+.sv-cur{font-size:calc(var(--svu) * 5.4 * var(--svk));font-weight:800;line-height:1.18;letter-spacing:.004em;
   color:#FFF;white-space:pre-wrap;overflow-wrap:anywhere;text-wrap:balance}
 .sv-cur.dim{color:#4A525E}
-.sv-next{min-height:2.6vw}
-.sv-next .txt{display:block;font-size:1.9vw;font-weight:500;line-height:1.4;
+.sv-next{min-height:calc(var(--svu) * 2.6)}
+.sv-next .txt{display:block;font-size:calc(var(--svu) * 1.9 * var(--svk));font-weight:500;line-height:1.4;
   color:#8B96A3;white-space:pre-wrap;overflow-wrap:anywhere;text-wrap:balance}
 
 /* 剩余时间：只给数字，单位贴在数字尾巴上，不另占一格 */
 .sv-left{position:absolute;right:3.4vw;bottom:2.8vh;display:flex;align-items:baseline;
   font-family:var(--mono);line-height:1}
-.sv-left b{font-size:2.4vw;font-weight:500;font-variant-numeric:tabular-nums;color:#3BE3C6}
+.sv-left b{font-size:calc(var(--svu) * 2.4 * var(--svk));font-weight:500;font-variant-numeric:tabular-nums;color:#3BE3C6}
 .sv-left b::after{content:'s';font-size:.42em;margin-left:.18em;color:#4E5A66}
 .sv-left b.warn{color:#FFB020}
 .sv-left.off{display:none}
@@ -203,38 +209,96 @@ body.is-stage{background:#000}
 /* B 提词：左对齐、压在上三分之一，唱的人视线不用上下找；读数也跟到右上 */
 .sv-b .sv-main{height:100%;display:flex;flex-direction:column;justify-content:flex-start;
   align-items:flex-start;text-align:left;gap:3vh;padding:17vh 12vw 0 7vw}
-.sv-b .sv-cur{font-size:6.2vw}
+.sv-b .sv-cur{font-size:calc(var(--svu) * 6.2 * var(--svk))}
 .sv-b .sv-left{top:7.5vh;bottom:auto}
 /* C 上下：当前行居中，下一行贴底，中间留出看得见的距离 */
 .sv-c .sv-main{height:100%;display:flex;flex-direction:column;justify-content:center;
   align-items:center;text-align:center;padding:0 9vw 16vh}
-.sv-c .sv-cur{font-size:5vw}
+.sv-c .sv-cur{font-size:calc(var(--svu) * 5 * var(--svk))}
 .sv-c .sv-next{position:absolute;left:0;right:0;bottom:9vh;text-align:center;padding:0 14vw}
-.sv-c .sv-next .txt{font-size:2vw}
+.sv-c .sv-next .txt{font-size:calc(var(--svu) * 2 * var(--svk))}
 /* D 单行：只留当前行，字放到最大 */
 .sv-d .sv-main{height:100%;display:flex;justify-content:center;align-items:center;
   text-align:center;padding:0 7vw 6vh}
-.sv-d .sv-cur{font-size:6.8vw}
+.sv-d .sv-cur{font-size:calc(var(--svu) * 6.8 * var(--svk))}
 .sv-d .sv-next{display:none}
 /* K 逐字：像 KTV，唱到哪亮到哪。字内从左向右填，--p 由脚本按时间推 */
 .sv-k .sv-main{height:100%;display:flex;flex-direction:column;justify-content:center;
   align-items:center;text-align:center;gap:3.4vh;padding:0 7vw 8vh}
-.sv-k .sv-cur{font-size:5.6vw;font-weight:900;line-height:1.3;letter-spacing:.01em}
-.sv-k .sv-cur .kch{display:inline-block;white-space:pre;
+.sv-k .sv-cur{font-size:calc(var(--svu) * 5.6 * var(--svk));font-weight:900;line-height:1.3;letter-spacing:.01em}
+/* 逐字单元：a/b/c/d 版式打开「逐字点亮」时也用这一套，所以规则不能挂在 .sv-k 下 */
+.sv-cur .kch{display:inline-block;white-space:pre;
   background:linear-gradient(90deg,#FFF var(--p),rgba(255,255,255,.32) var(--p));
   -webkit-background-clip:text;background-clip:text;color:transparent}
 .sv-k .sv-cur.dim{color:#4A525E}
-.sv-k .sv-next .txt{font-size:1.8vw}
+.sv-k .sv-next .txt{font-size:calc(var(--svu) * 1.8 * var(--svk))}
+/* V 竖排：当前行竖排成列（自上而下、列从右往左），只留当前行；戏曲 / 国风 / 侧屏用 */
+.sv-v .sv-main{height:100%;display:flex;flex-direction:row;justify-content:center;align-items:center;
+  padding:6vh 7vw}
+.sv-v .sv-cur{writing-mode:vertical-rl;text-orientation:upright;
+  font-size:calc(var(--svu) * 4.8 * var(--svk));line-height:1.3;
+  letter-spacing:.14em;max-height:86vh;overflow:hidden}
+.sv-v .sv-next{display:none}
+/* E 双语：当前行 + 第二轨（翻译 / 和声）紧贴在正中成一组，不再把第二轨丢到左下角 */
+body.is-stage #stageView.sv-e{display:flex;flex-direction:column;align-items:center;justify-content:center}
+.sv-e .sv-main{height:auto;display:flex;flex-direction:column;align-items:center;text-align:center;
+  gap:1.6vh;padding:0 8vw}
+.sv-e .sv-cur{font-size:calc(var(--svu) * 5.4 * var(--svk))}
+.sv-e .sv-next{display:none}
+.sv-e .sv-sub{position:static;display:none;max-width:84vw;text-align:center;
+  font-size:calc(var(--svu) * 2.6 * var(--svk));line-height:1.3;
+  color:#B4C0CC;letter-spacing:.02em}
+.sv-e .sv-sub.on{display:block}
+.sv-e .sv-left{right:3.4vw;bottom:2.8vh}
 
 .sv-hint{position:fixed;left:50%;bottom:2.4vh;transform:translateX(-50%);font-family:var(--mono);
   font-size:11px;letter-spacing:.06em;color:#8C97A4;background:rgba(0,0,0,.6);
   border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:7px 14px;
   opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap;z-index:5}
 .sv-hint.on{opacity:1}
+
+/* ---- 第二歌词轨（v1.6.0）----
+   双语 / 和声 / 提示语单独一轨：比主歌词小一号、亮度低一档，
+   位置避开剩余时间（右下）与当前行，不与主歌词抢视觉重心。 */
+.subtrk{position:absolute;left:0;right:0;bottom:8%;padding:0 8%;text-align:center;
+  font-size:calc(var(--fs,52px) * .5);line-height:1.34;font-weight:500;
+  color:rgba(255,255,255,.68);text-shadow:0 2px 14px rgba(0,0,0,.65);
+  opacity:0;transition:opacity .22s;pointer-events:none;white-space:pre-wrap;
+  overflow-wrap:anywhere;text-wrap:balance}
+.subtrk.on{opacity:1}
+/* 舞台屏的第二轨：压左下，避开右下剩余秒数；字比当前行小一档 */
+.sv-sub{position:absolute;left:3.4vw;bottom:2.6vh;max-width:56vw;display:none;
+  font-size:1.5vw;font-weight:500;line-height:1.32;color:#7E8896;
+  white-space:pre-wrap;overflow-wrap:anywhere}
+.sv-sub.on{display:block}
+.sv-b .sv-sub{left:7vw;bottom:3vh}
+
+/* ---- 监视墙（v1.6.0）----
+   输出层与舞台屏每秒回报一次心跳：跑了多久、停在第几行、有没有掉全屏。
+   画面卡住或窗口被关，这一行会自己变灰 —— 比肉眼盯副屏可靠。 */
+.monwall{display:flex;flex-direction:column;gap:6px}
+.monrow{display:grid;grid-template-columns:7px minmax(0,1fr) auto;gap:9px;align-items:center;
+  padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--field)}
+.monrow .dot{width:7px;height:7px;border-radius:50%;background:#39424E;transition:.2s}
+.monrow.live .dot{background:var(--acc);box-shadow:0 0 8px rgba(59,227,198,.55)}
+.monrow.stale .dot{background:var(--warn)}
+.monrow.stale{opacity:.72}
+.monrow .mid{min-width:0}
+.monrow .nm{font-size:9px;letter-spacing:.14em;color:var(--mute);text-transform:uppercase}
+.monrow .ln{font-size:11px;color:var(--text);overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;margin-top:2px}
+.monrow .rt{font-family:var(--mono);font-size:10px;color:var(--mute);text-align:right;line-height:1.5}
+.monrow .rt b{display:block;font-weight:500;color:var(--dim);font-variant-numeric:tabular-nums}
+.monrow .fs{color:var(--acc)}
+.monrow .fs.off{color:var(--mute)}
 @media (max-width:900px){
-  .sv-cur{font-size:8vw}.sv-b .sv-cur{font-size:8.6vw}.sv-d .sv-cur{font-size:9vw}
-  .sv-k .sv-cur{font-size:8.4vw}
-  .sv-next .txt{font-size:3.4vw}.sv-left b{font-size:4vw}
+  .sv-cur{font-size:calc(var(--svu) * 8 * var(--svk))}
+  .sv-b .sv-cur{font-size:calc(var(--svu) * 8.6 * var(--svk))}
+  .sv-d .sv-cur{font-size:calc(var(--svu) * 9 * var(--svk))}
+  .sv-k .sv-cur{font-size:calc(var(--svu) * 8.4 * var(--svk))}
+  .sv-next .txt{font-size:calc(var(--svu) * 3.4 * var(--svk))}
+  .sv-left b{font-size:calc(var(--svu) * 4 * var(--svk))}
+  .sv-sub{font-size:calc(var(--svu) * 3 * var(--svk));max-width:70vw}
 }
 
 .lyricbar{display:flex;align-items:center;gap:8px;margin-bottom:10px}
@@ -305,9 +369,10 @@ body.is-output .out{display:block}
   font-size:var(--fs);line-height:var(--lh);color:#fff;
   display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:0}
 .lyrline{min-height:calc(var(--fs) * var(--lh));display:flex;align-items:center;justify-content:center;
-  transition:opacity .22s,filter .22s,transform .22s;will-change:opacity,transform,filter}
+  transition:opacity .22s,filter .22s,transform .22s;will-change:opacity,transform}
 .lyrline.cur{opacity:1}
-.lyrline.ctx{opacity:.42;filter:blur(1.1px)}
+/* 上下行只降亮度、不模糊：blur 滤镜在 2012 级 GPU 上每帧都要重做，观感差别却很小 */
+.lyrline.ctx{opacity:.42}
 .lyrline.far{opacity:0;min-height:0;height:0;overflow:hidden}
 .lyrline.ghost{opacity:0}
 
@@ -329,9 +394,10 @@ body.is-output .out{display:block}
 .s-classic .lyrstack{font-weight:800}
 .s-classic .lyrline.cur{text-shadow:0 0 26px rgba(255,255,255,.2),0 2px 30px rgba(0,0,0,.85)}
 .s-karaoke .lyrstack{font-weight:900}
+/* 逐字靠 --p 推进；发光放在整行上（一个 text-shadow），不再给每个字挂 drop-shadow 滤镜 */
+.s-karaoke .lyrline.cur{text-shadow:0 0 22px rgba(255,255,255,.16),0 2px 26px rgba(0,0,0,.7)}
 .s-karaoke .lyrline.cur .char{background:linear-gradient(90deg,#fff var(--p),rgba(255,255,255,.40) var(--p));
-  -webkit-background-clip:text;background-clip:text;color:transparent;
-  filter:drop-shadow(0 0 22px rgba(255,255,255,.14))}
+  -webkit-background-clip:text;background-clip:text;color:transparent}
 .s-glow .lyrstack{font-weight:700;letter-spacing:.04em}
 .s-glow .lyrline.cur{color:#DFFFFA;text-shadow:0 0 10px rgba(59,227,198,.55),0 0 34px rgba(59,227,198,.26),0 0 72px rgba(59,227,198,.12)}
 .s-bounce .lyrline.cur .char{display:inline-block;animation:chb .42s cubic-bezier(.34,1.56,.64,1) both;
@@ -380,7 +446,7 @@ body.is-output .out{display:block}
 
 /* 竖排增强：列间留白、逐列收缩、当前列带纵向光 */
 .s-vertical .lyrstack{letter-spacing:.18em;gap:.34em}
-.s-vertical .lyrline.ctx{opacity:.36;filter:blur(.6px)}
+.s-vertical .lyrline.ctx{opacity:.36}
 .s-vertical .lyrline.cur{text-shadow:0 0 20px rgba(255,255,255,.3),0 0 44px rgba(59,227,198,.18),0 3px 24px rgba(0,0,0,.85)}
 
 .char{display:inline-block;white-space:pre}
@@ -451,6 +517,24 @@ body.fs-on .outfs{display:none}
   color:#EAF2F6;font-family:var(--mono);font-size:12px;letter-spacing:.04em;
   opacity:0;pointer-events:none;transition:opacity .25s;white-space:nowrap}
 .fshint.on{opacity:1}
+
+/* ---- CSV 列映射（v1.6.0）----
+   运营常把表写成「歌词,起点」或带序号、备注列的形态，只认「前 3 列里找时间」会导 0 行。
+   这里把识别结果摊开，三列各给一个下拉，用户确认后按映射重解析；预览只出前 3 行。 */
+.csvmap{margin-top:9px;padding:9px 10px;border:1px solid var(--line2);border-radius:9px;
+  background:var(--field);display:none}
+.csvmap.on{display:block}
+.csvmap .cmh{font-size:10px;color:var(--dim);letter-spacing:.02em;margin-bottom:7px}
+.csvmap .cmh b{color:var(--acc);font-weight:600}
+.csvmap .cmcols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.csvmap .cmcols label{display:flex;flex-direction:column;gap:3px;font-size:9px;color:var(--mute);
+  letter-spacing:.1em;text-transform:uppercase}
+.csvmap select{width:100%;padding:5px 6px;border-radius:6px;border:1px solid var(--line2);
+  background:var(--surface);color:var(--text);font-size:11px}
+.csvprev{margin:7px 0 0;padding:7px 8px;border-radius:6px;background:var(--field-2);
+  border:1px solid var(--line);font-family:var(--mono);font-size:10px;line-height:1.5;
+  color:var(--txt-past);max-height:74px;overflow:auto;white-space:pre-wrap}
+.csvmap .cmbtns{display:flex;gap:6px;margin-top:8px}
 </style>
 </head>
 <body>
@@ -562,6 +646,36 @@ body.fs-on .outfs{display:none}
         </div>
         <div class="row" style="margin-top:9px"><span class="lab">最近触发</span><span class="val" id="midiLast">—</span></div>
         <div class="hint" style="margin-top:8px">点「学习绑定」，再踩一下脚踏 / 敲一下打击垫即绑定。note 与 CC 都收，<span style="color:var(--acc)">cc:64:on</span> 表示该 CC 值 ≥ 64 视作按下。</div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><h3>MIDI 自动化</h3><span class="tag" id="midiAutoTag">OFF</span></div>
+        <div class="row"><span class="lab">到点自动发送</span><span class="sw" id="swMidiAuto"></span></div>
+        <select id="midiAutoPort" style="margin-bottom:8px"><option value="">默认输出端口</option></select>
+        <div class="row"><span class="lab">时间（秒 或 码）</span></div>
+        <input id="meT" placeholder="留空 = 用当前时间码">
+        <div class="grid3" style="margin-top:6px">
+          <select id="meKind" title="事件类型">
+            <option value="note">Note</option>
+            <option value="cc">CC</option>
+            <option value="pc">PC</option>
+          </select>
+          <input id="meCh" type="number" min="1" max="16" value="1" title="通道 1-16" inputmode="numeric">
+          <input id="meA" type="number" min="0" max="127" value="60" title="音符 / CC 号 / 音色号" inputmode="numeric">
+        </div>
+        <div class="hint" style="margin-top:4px">左起：类型 · 通道 · 音符 / CC 号</div>
+        <div class="grid2" style="margin-top:6px">
+          <input id="meB" type="number" min="0" max="127" value="100" placeholder="力度 / 值" inputmode="numeric">
+          <button class="btn sm" id="btnEvtAdd">添加事件</button>
+        </div>
+        <div id="midiEvtList" class="mibinds" style="margin-top:8px">
+          <div style="padding:10px 0;font-size:11px;color:var(--mute);text-align:center">本首还没有事件</div>
+        </div>
+        <div class="grid2" style="margin-top:8px">
+          <button class="btn sm" id="btnEvtFromNow">用当前时间码</button>
+          <button class="btn sm" id="btnEvtClear">清空本首</button>
+        </div>
+        <div class="hint" style="margin-top:8px">事件挂在<span style="color:var(--acc)">当前这首</span>上：切歌只跑本首。Note 按下 120ms 后自动松开；CC 与 PC 直发。<span style="color:var(--acc)">跳到别处不会补发</span>，只跟着正常播放触发。</div>
       </div>
 
       <div class="card">
@@ -734,6 +848,25 @@ body.fs-on .outfs{display:none}
       </div>
 
       <div class="card">
+        <div class="card-h"><h3>第二歌词轨</h3><span class="tag" id="subTag">OFF</span></div>
+        <div class="row"><span class="lab">启用</span><span class="sw" id="swSub"></span></div>
+        <div class="row" style="margin-top:9px"><span class="lab">本轨偏移</span><span class="val" id="subOffVal">+0 ms</span></div>
+        <input type="range" id="subOffset" min="-3000" max="3000" step="50" value="0">
+        <div class="row" style="margin-top:7px"><span class="lab">上屏到</span></div>
+        <div class="seg" id="subTarget" style="margin-bottom:8px">
+          <button data-subt="out">输出</button>
+          <button data-subt="stage">舞台</button>
+          <button data-subt="both" class="on">两边</button>
+        </div>
+        <div class="grid2">
+          <button class="btn sm" id="btnSubImport">导入第二轨</button>
+          <button class="btn sm" id="btnSubClear">清空</button>
+        </div>
+        <input type="file" id="subFile" accept=".lrc,.txt,.ttml,.xml,.srt,.json" style="display:none">
+        <div class="hint" style="margin-top:8px" id="subHint">双语翻译 / 和声 / 提示语单独一轨：自己的时间轴与偏移，不动主歌词。<span style="color:var(--acc)">留空时间码按均分铺开</span>。</div>
+      </div>
+
+      <div class="card">
         <div class="card-h"><h3>描边 / 阴影</h3><span class="tag" id="fxTag">OFF</span></div>
         <div class="row"><span class="lab">描边宽度</span><span class="val" id="skVal">0 px</span></div>
         <input type="range" id="strokeW" min="0" max="10" step="1" value="0">
@@ -770,6 +903,21 @@ body.fs-on .outfs{display:none}
       </div>
 
       <div class="card">
+        <div class="card-h"><h3>监视墙</h3><span class="tag" id="monWallTag">—</span></div>
+        <div class="monwall" id="monWall">
+          <div class="monrow" data-mon="output"><span class="dot"></span>
+            <div class="mid"><div class="nm">输出层</div><div class="ln">未打开</div></div>
+            <div class="rt"><b>--</b></div>
+          </div>
+          <div class="monrow" data-mon="stage"><span class="dot"></span>
+            <div class="mid"><div class="nm">舞台屏</div><div class="ln">未打开</div></div>
+            <div class="rt"><b>--</b></div>
+          </div>
+        </div>
+        <div class="hint" style="margin-top:9px">两块屏每秒回报一次心跳：停在第几行、时间码、有没有掉全屏。超过 3 秒没回报就变黄 —— 黑屏、卡住、窗口被关，这里先看见。</div>
+      </div>
+
+      <div class="card">
         <div class="card-h"><h3>投屏 / 全屏</h3><span class="tag" id="castTag">—</span></div>
         <div class="row"><span class="lab">目标屏幕</span><span class="val" id="castInfo" style="font-size:10px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">跟随窗口所在屏</span></div>
         <select id="castScreen" style="margin-bottom:8px"><option value="auto">跟随窗口所在屏</option></select>
@@ -793,18 +941,24 @@ body.fs-on .outfs{display:none}
         <div class="row"><span class="lab">舞台屏（乐手/主唱）</span><span class="val" id="stageInfo" style="font-size:10px;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">跟随窗口所在屏</span></div>
         <select id="stageScreen" style="margin-bottom:8px"><option value="auto">跟随窗口所在屏</option></select>
         <div class="row"><span class="lab">舞台屏排版</span></div>
-        <div class="seg" id="stageStyle" style="margin-bottom:8px">
+        <div class="seg" id="stageStyle" style="margin-bottom:8px;flex-wrap:wrap">
           <button data-sv="a" class="on">居中</button>
           <button data-sv="b">提词</button>
           <button data-sv="c">上下</button>
           <button data-sv="d">单行</button>
           <button data-sv="k">逐字</button>
+          <button data-sv="v">竖排</button>
+          <button data-sv="e">双语</button>
         </div>
-        <div class="grid2">
+        <div class="grid2" style="margin-top:8px">
           <button class="btn sm" id="btnStageScan">刷新列表</button>
           <button class="btn sm primary" id="btnStageOpen">打开舞台屏</button>
         </div>
-        <div class="hint" style="margin-top:8px">舞台屏只有歌词：当前行 + 下一行 + 剩余时间。五种排版可随时切换，「逐字」像卡拉 OK 按时间轴逐字点亮。</div>
+        <div class="row" style="margin-top:10px"><span class="lab">逐字点亮（叠加）</span><span class="sw on" id="swStageKara"></span></div>
+        <div class="row"><span class="lab">字号倍率</span><span class="val" id="stageScaleVal">1.00×</span></div>
+        <input type="range" id="stageScale" min="70" max="150" step="5" value="100" style="width:100%">
+        <div class="hint" style="margin-top:8px">舞台屏只有歌词：当前行 + 下一行 + 剩余时间。七种排版可随时切换：「逐字」像卡拉 OK 按时间轴逐字点亮；打开「逐字点亮（叠加）」后，居中 / 提词 / 上下 / 单行也会逐字亮，不必切版式。「竖排」当前行进竖列，「双语」把第二轨贴到当前行正下方；长句会按字宽自动断成均衡两行。</div>
+        <div class="hint" style="margin-top:6px">字号按屏幕比例折算（超宽屏不会撑爆、竖装屏不会缩成一条），再用倍率微调：4K 远看上调，小监视器近看下调。</div>
       </div>
 
       <div class="card">
@@ -823,9 +977,29 @@ body.fs-on .outfs{display:none}
         </div>
         <input type="file" id="projFile" accept=".json,application/json" style="display:none">
         <input type="file" id="csvFile" accept=".csv,.tsv,.txt" style="display:none">
+        <div id="csvMap" class="csvmap">
+          <div class="cmh" id="csvMapHead">识别到 <b>?</b></div>
+          <div class="cmcols">
+            <label>起点列<select id="csvColT"></select></label>
+            <label>终点列<select id="csvColE"></select></label>
+            <label>歌词列<select id="csvColX"></select></label>
+          </div>
+          <pre class="csvprev" id="csvMapPreview"></pre>
+          <div class="cmbtns">
+            <button class="btn sm primary" id="btnCsvApply">按映射导入</button>
+            <button class="btn sm ghost" id="btnCsvCancel">取消</button>
+          </div>
+        </div>
+        <div id="migBox" class="hint" style="display:none;margin-top:9px;padding:8px 9px;border:1px solid var(--line2);border-radius:8px;background:var(--field)">
+          <div id="migInfo"></div>
+          <div style="display:flex;gap:6px;margin-top:7px">
+            <button class="btn sm primary" id="btnMigLoad">导入上一份存档</button>
+            <button class="btn sm ghost" id="btnMigSkip">不用</button>
+          </div>
+        </div>
         <div class="hint" style="margin-top:9px">导出包含歌词、样式、歌单与全部时间码设置，换机或换浏览器后导入即可还原。</div>
         <div class="hint" style="margin-top:6px">「镶嵌时间码」把这份歌词的相对时间轴按当前 <span style="color:var(--acc)">anchor</span> 转成 <span style="color:var(--acc)">⌚时:分:秒:帧</span> 库文本，导出后可直接给 QLab / 外部提词器导入。</div>
-        <div class="hint" style="margin-top:6px">CSV 每行「起点,终点,歌词」或「起点,歌词」，起点支持 <span style="color:var(--acc)">mm:ss.xx</span> 或秒；SRT 按当前时间轴导出，可直接拖进剪辑软件。</div>
+        <div class="hint" style="margin-top:6px">CSV 每行「起点,终点,歌词」或「起点,歌词」，起点支持 <span style="color:var(--acc)">mm:ss.xx</span> 或秒；列序不同（如「歌词,起点」）会自动弹出列映射，确认一次即可导入；SRT 按当前时间轴导出，可直接拖进剪辑软件。</div>
       </div>
     </div>
   </div>
@@ -863,6 +1037,7 @@ body.fs-on .outfs{display:none}
       <div class="bglayer" id="bgLayer"></div>
       <div class="bg-scrim" id="bgScrim"></div>
       <div class="lyrwrap"><div class="lyrstack" id="stack"></div></div>
+      <div class="subtrk" id="subTrk"></div>
       <div class="cdwrap" id="cdWrap"><div class="cdval" id="cdVal">05:00</div></div>
       <div class="subwrap" id="subWrap"><div class="subtxt" id="subTxt"></div></div>
       <div class="outhud tl" id="hudTL"><span class="dot"></span><span id="hudSrc">INTERNAL</span><span class="dim">|</span><span id="hudState">STANDBY</span></div>
@@ -877,13 +1052,14 @@ body.fs-on .outfs{display:none}
 </div>
 
 <!-- 舞台屏（?mode=stage）：乐手 / 主唱看的监视屏。只有歌词与剩余时间，
-     四种排版由 #stageView 上的 sv-a / sv-b / sv-c / sv-d 切换 -->
+     排版（居中/提词/上下/单行/逐字/竖排/双语）由 #stageView 上的 sv-* 类切换 -->
 <div id="stageView" class="sv-a">
   <div class="sv-main">
     <div class="sv-cur" id="svCur">—</div>
     <div class="sv-next"><span class="txt" id="svNext"></span></div>
   </div>
   <div class="sv-left" id="svLeftWrap"><b id="svLeft">--.-</b></div>
+  <div class="sv-sub" id="svSub"></div>
   <div class="sv-hint" id="svHint"></div>
 </div>
 
@@ -1008,7 +1184,7 @@ function tcToSec(tc, fps) {
 function msToSec(s) { const v = parseFloat(s); return isFinite(v) ? v / 1000 : 0; }
 
 /* ---------- 状态 ---------- */
-const APP_VER = '1.5.2';
+const APP_VER = '1.6.0';
 const DEF_STATE = {
   style: 'classic', bg: 'none', fs: 100, lh: 150, ratio: '16:9',
   fps: 25, offset: 0, smooth: true, showTc: false, cap: true,
@@ -1052,13 +1228,23 @@ const DEF_STATE = {
   /* MTC 输出（v1.5.0）：把当前时间码按四分帧送出去，喂灯光台 / 录像 / 另一台提词器。
      on 不入档，每次刷新都从关开始，避免后台默默占着端口。 */
   mtcOut: { on: false, port: '' },
-  /* 舞台屏（v1.5.1）：第三窗口开在目标屏幕，只有歌词；style 是四种排版 a/b/c/d */
-  stage: { screen: 'auto', style: 'a' },
+  /* 舞台屏（v1.5.1）：第三窗口开在目标屏幕，只有歌词；style 是排版 a/b/c/d/k/v/e
+     v1.6.0 追加：kara 逐字点亮可叠加到 a/b/c/d（k 本身就是逐字）；scale 字号倍率 0.7–1.5 */
+  stage: { screen: 'auto', style: 'a', kara: true, scale: 1 },
+  /* MIDI 自动化（v1.6.0）：按歌曲秒挂事件，时钟走到就发出去。
+     by 以曲目名为键（songKey），切歌只跑本首的事件，不会串到别的歌。
+     port 存端口 id，换机器找不到就退回第一个输出端口。 */
+  midiAuto: { on: false, port: '', by: {} },
+  /* 第二歌词轨（v1.6.0）：双语翻译 / 和声 / 主持人提示。
+     自己的时间轴（LINES2）与偏移，target 决定上输出层、舞台屏还是两边都上 */
+  sub: { on: false, offset: 0, target: 'both', title: '' },
   /* 多源逐字（v1.5.0）：平台只给到行级时，按歌曲 ID 到 AMLL TTML 库补逐字 */
   useAmll: true
 };
 let S = Object.assign({}, DEF_STATE);
 let LINES = [];
+/* 第二轨歌词：与 LINES 同结构，独立解析、独立偏移，不参与主歌词的索引 */
+let LINES2 = [];
 let META = { title: '', artist: '', source: '' };
 const LS_STATE = 'livelyric.state.v1';
 const LS_BUS = 'livelyric.bus.v1';
@@ -1066,9 +1252,11 @@ const LS_BUS = 'livelyric.bus.v1';
 function saveState() {
   try {
     localStorage.setItem(LS_STATE, JSON.stringify({
-      S, LINES, META, savedAt: Date.now()
+      S, LINES, LINES2, META, savedAt: Date.now()
     }));
   } catch (e) { console.warn('save fail', e); }
+  /* 跨 origin 镜像（v1.6.0）：只有控制台会挂上 LyricMirror，输出层 / 舞台屏没有，自然不发 */
+  try { if (window.LyricMirror) window.LyricMirror.push(); } catch (e) { }
 }
 function loadState() {
   try {
@@ -1085,6 +1273,13 @@ function loadState() {
       S.cast = Object.assign({}, DEF_STATE.cast, (d.S.cast || {}));
       S.mtcOut = Object.assign({}, DEF_STATE.mtcOut, (d.S.mtcOut || {}));
       S.stage = Object.assign({}, DEF_STATE.stage, (d.S.stage || {}));
+      /* v1.6.0：老存档没有 midiAuto / sub，整体替换会丢键 */
+      S.midiAuto = Object.assign({}, DEF_STATE.midiAuto, (d.S.midiAuto || {}));
+      if (!S.midiAuto.by || typeof S.midiAuto.by !== 'object' || Array.isArray(S.midiAuto.by)) S.midiAuto.by = {};
+      S.midiAuto.on = false;                 // 端口每次重开，不沿用上次的开关
+      S.sub = Object.assign({}, DEF_STATE.sub, (d.S.sub || {}));
+      S.sub.offset = Math.max(-3000, Math.min(3000, Number(S.sub.offset) || 0));
+      if (!['out', 'stage', 'both'].includes(S.sub.target)) S.sub.target = 'both';
       /* 端口每次重开，不沿用上次的开关状态 */
       S.mtcOut.on = false;
       if (!S.midiMap || typeof S.midiMap !== 'object' || Array.isArray(S.midiMap)) S.midiMap = {};
@@ -1092,6 +1287,7 @@ function loadState() {
       if (!['day', 'night', 'auto'].includes(S.uiTheme)) S.uiTheme = 'night';
     }
     if (Array.isArray(d.LINES)) LINES = d.LINES;
+    if (Array.isArray(d.LINES2)) LINES2 = d.LINES2;
     if (d.META) META = Object.assign({ title: '', artist: '', source: '' }, d.META);
     return LINES.length > 0;
   } catch (e) { return false; }
@@ -1112,14 +1308,26 @@ const Bus = {
     try { localStorage.setItem(this.key(type), raw); } catch (e) { }
   },
   listen(cb) {
+    /* BroadcastChannel 与 localStorage 轮询是两条独立通道，同一条消息会从两边各到一次。
+       以前只记 localStorage 的已读，导致每条 state / lines 被处理两遍（输出层会重复重建）。
+       这里用一个近事表按「消息原文」去重，两条通道都先查再投递。 */
+    const recent = [];
+    const remember = s => { if (recent.indexOf(s) < 0) recent.push(s); if (recent.length > 32) recent.shift(); };
     if (this.ch) {
-      this.ch.onmessage = ev => { if (ev.data && ev.data.type) cb(ev.data); };
+      this.ch.onmessage = ev => {
+        const d = ev.data;
+        if (!d || !d.type) return;
+        let s = '';
+        try { s = JSON.stringify(d); } catch (e) { s = ''; }
+        if (s) { if (recent.indexOf(s) >= 0) return; remember(s); }
+        cb(d);
+      };
     }
     window.addEventListener('storage', ev => {
       if (ev.key && ev.key.indexOf(LS_BUS) === 0 && ev.newValue) {
         try {
           const m = JSON.parse(ev.newValue);
-          if (m && m.type) { this.seen[ev.key] = ev.newValue; cb(m); }
+          if (m && m.type) { this.seen[ev.key] = ev.newValue; remember(ev.newValue); cb(m); }
         } catch (e) { }
       }
     });
@@ -1135,6 +1343,8 @@ const Bus = {
         try { raw = localStorage.getItem(k); } catch (e) { continue; }
         if (!raw || self.seen[k] === raw) continue;
         self.seen[k] = raw;
+        if (recent.indexOf(raw) >= 0) continue;
+        remember(raw);
         try {
           const m = JSON.parse(raw);
           if (m && m.type) cb(m);
@@ -1268,13 +1478,55 @@ function parseLRC(raw) {
     }
     if (!tags.length) continue;
     const words = parseWordTags(rest, tags[0]);
-    const text = normLine(rest.replace(/<[^>]*>/g, ''));
+    const text = words ? words.text : normLine(rest.replace(/<[^>]*>/g, ''));
     if (!text) continue;
     for (let k = 0; k < tags.length; k++) {
       out.push({ t: tags[k] + offset, text: text, words: words ? words.words : null, wbase: words ? words.base : tags[k] + offset });
     }
   }
   return dedupeSort(out);
+}
+
+/* 把「分段（一段一个字 / 一个词）」规整成与显示文本逐字符一一对应的词表。
+   words[c] 必须和 text[c] 是同一个字符，否则逐字填充会整体错位：
+   - 空白合并成一个空格占位（记 null，不占时间），开头/结尾不留空格；
+   - 每个字带 gt / gd（所属段起止）与 gw（1 = 拉丁词，整词同步推进，不拆成逐字母拖尾）。
+   旧实现在 TTML 里把空格从词表删掉、显示文本却保留空格，任何带英文空格的句子都错一格。 */
+function alignWordSegs(segs) {
+  const chars = [];
+  const ws = [];
+  let emitted = false;
+  for (let s = 0; s < segs.length; s++) {
+    const seg = segs[s];
+    const next = s + 1 < segs.length ? segs[s + 1].t : 0;
+    const dur = Math.max(0.02, seg.dur || (s + 1 < segs.length ? next - seg.t : Math.max(0.25, String(seg.text || '').length * 0.18)));
+    const raw = Array.from(String(seg.text || ''));
+    const solid = raw.filter(ch => !/\s/.test(ch));
+    const n = solid.length;
+    if (!n) {
+      if (emitted && chars[chars.length - 1] !== ' ') { chars.push(' '); ws.push(null); }
+      continue;
+    }
+    const wordLike = n >= 2 && /^[A-Za-z0-9'’\-]+$/.test(solid.join(''));
+    let k = 0;
+    for (let i = 0; i < raw.length; i++) {
+      const ch = raw[i];
+      if (/\s/.test(ch)) {
+        if (emitted && chars[chars.length - 1] !== ' ') { chars.push(' '); ws.push(null); }
+        continue;
+      }
+      chars.push(ch);
+      ws.push({
+        c: ch,
+        t: seg.t + dur * (k / n), d: dur / n,
+        gt: seg.t, gd: dur, g: s, gw: wordLike ? 1 : 0
+      });
+      k++;
+      emitted = true;
+    }
+  }
+  while (chars.length && chars[chars.length - 1] === ' ') { chars.pop(); ws.pop(); }
+  return { text: chars.join(''), ws: ws };
 }
 
 /* 增强 LRC：<00:01.20>字 —— 标签表示该段起点 */
@@ -1302,19 +1554,10 @@ function parseWordTags(rest, lineStart) {
     }
   }
   if (buf) segs.push({ t: curT, text: buf });
-  const words = [];
-  let base = null;
-  for (let s = 0; s < segs.length; s++) {
-    const seg = segs[s];
-    const next = s + 1 < segs.length ? segs[s + 1].t : seg.t + Math.max(0.25, seg.text.length * 0.18);
-    if (base === null) base = seg.t;
-    const chars = Array.from(seg.text);
-    const dur = Math.max(0.02, next - seg.t);
-    for (let c = 0; c < chars.length; c++) {
-      words.push({ c: chars[c], t: seg.t + dur * (c / chars.length), d: dur / chars.length });
-    }
-  }
-  return { words: words, base: base };
+  if (!segs.length) return null;
+  const base = segs[0].t;
+  const al = alignWordSegs(segs);
+  return { words: al.ws, text: al.text, base: base };
 }
 
 function parseTTML(raw) {
@@ -1331,20 +1574,20 @@ function parseTTML(raw) {
       const dur = et ? Math.max(0, parseTimeStr(et) - t) : 0;
       const spans = p.querySelectorAll('span');
       let words = null;
+      let text = normLine(p.textContent);
       if (spans.length > 1) {
-        words = [];
+        /* 词表与显示文本必须同源：交给 alignWordSegs 统一规整空白并补空格占位，
+           旧实现把空格从词表里滤掉、文本里却留着，英文 TTML 逐字一律错一格 */
+        const segs = [];
         for (let s = 0; s < spans.length; s++) {
           const sp = spans[s];
           const st = sp.getAttribute('begin') ? parseTimeStr(sp.getAttribute('begin')) : t;
-          const se = sp.getAttribute('end') ? parseTimeStr(sp.getAttribute('end')) : st + 0.2;
-          const ch = Array.from(normLine(sp.textContent)).filter(x => x !== ' ');
-          const d = Math.max(0.02, se - st);
-          for (let c = 0; c < ch.length; c++) {
-            words.push({ c: ch[c], t: st + d * (c / ch.length), d: d / ch.length });
-          }
+          const se = sp.getAttribute('end') ? parseTimeStr(sp.getAttribute('end')) : 0;
+          segs.push({ t: st, dur: se > st ? se - st : 0, text: sp.textContent });
         }
+        const al = alignWordSegs(segs);
+        if (al.text) { text = al.text; words = al.ws; }
       }
-      let text = normLine(p.textContent);
       if (!text) continue;
       // 去掉空行与过短的气口
       out.push({ t: t, text: text, words: words });
@@ -1410,22 +1653,88 @@ function looksCsv(raw) {
   }
   return hit >= Math.min(2, probe.length) && hit >= 1;
 }
-function parseCSV(raw) {
+/* 列映射（v1.6.0）：表头或抽样推断出「起点列 / 终点列 / 歌词列」，全部 0 基，-1 = 不指定。
+   运营的表格常写成「歌词,起点」「序号,歌词,起点,终点」这类，光看前 3 列不够。 */
+function csvNormHead(s) {
+  return String(s == null ? '' : s).toLowerCase().replace(/[\s_\-—/\\（）()【】[\]]/g, '');
+}
+function csvMapFromHeader(cells) {
+  const m = { t: -1, e: -1, x: -1 };
+  cells.forEach((c, i) => {
+    const s = csvNormHead(c);
+    if (!s) return;
+    if (m.t < 0 && /^(起点|开始|起始|时间|时间轴|入点|起|start|time|tc|from|in)$/.test(s)) m.t = i;
+    else if (m.e < 0 && /^(终点|结束|截止|止|出点|end|to|out|dur|duration|时长)$/.test(s)) m.e = i;
+    else if (m.x < 0 && /^(歌词|文本|内容|唱词|字|lyric|lyrics|text|content|line|words?)$/.test(s)) m.x = i;
+  });
+  return m;
+}
+function csvColHit(rows, i, max) {
+  /* 某列在抽样行里「能解析成时间」的比例够高，就算时间列 */
+  const probe = rows.slice(0, max || 6);
+  if (!probe.length) return 0;
+  let hit = 0;
+  for (const r of probe) {
+    const c = csvSplit(r);
+    if (i < c.length && csvTime(c[i]) !== null) hit++;
+  }
+  return hit;
+}
+function detectCsvMap(raw) {
+  const rows = String(raw || '').replace(/\r\n?/g, '\n').split('\n').filter(r => r.trim());
+  const head = rows.length ? csvSplit(rows[0]) : [];
+  const hasHeader = head.length >= 2 && head.every(c => csvTime(c) === null);
+  const dataRows = hasHeader ? rows.slice(1) : rows;
+  const cols = rows.slice(0, 8).reduce((n, r) => Math.max(n, csvSplit(r).length), 0);
+  let map = hasHeader ? csvMapFromHeader(head) : { t: -1, e: -1, x: -1 };
+  const need = Math.max(1, Math.min(2, dataRows.length));
+  if (map.t < 0) {
+    for (let i = 0; i < cols && map.t < 0; i++) if (csvColHit(dataRows, i) >= need) map.t = i;
+  }
+  if (map.t >= 0 && map.e < 0 && map.t + 1 < cols && csvColHit(dataRows, map.t + 1) >= need) map.e = map.t + 1;
+  if (map.x < 0) {
+    /* 歌词列：既不是时间、也不是纯数字，且在抽样行里大多非空 */
+    const probeN = Math.max(1, dataRows.slice(0, 6).length);
+    for (let i = 0; i < cols && map.x < 0; i++) {
+      if (i === map.t || i === map.e) continue;
+      let ok = 0;
+      for (const r of dataRows.slice(0, 6)) {
+        const c = csvSplit(r);
+        const v = c[i];
+        if (v && csvTime(v) === null && !/^\d+$/.test(v)) ok++;
+      }
+      if (ok >= Math.max(1, probeN - 1)) map.x = i;
+    }
+  }
+  return { header: hasHeader, cols: cols, names: head, map: map };
+}
+function parseCSV(raw, map) {
   const out = [];
+  const strict = !!(map && map.t >= 0);
   const rows = String(raw || '').replace(/\r\n?/g, '\n').split('\n');
   for (const row of rows) {
     if (!row.trim()) continue;
     const cells = csvSplit(row);
     if (cells.length < 2) continue;
-    let ti = -1, ei = -1;
-    for (let i = 0; i < cells.length && i < 3; i++) {
-      if (csvTime(cells[i]) !== null) { if (ti < 0) ti = i; else if (ei < 0) ei = i; }
+    let ti = -1, ei = -1, xi = -1;
+    if (strict) {
+      ti = map.t;
+      ei = map.e == null ? -1 : map.e;
+      xi = map.x == null ? -1 : map.x;
+      if (ti >= cells.length) continue;
+    } else {
+      for (let i = 0; i < cells.length && i < 3; i++) {
+        if (csvTime(cells[i]) !== null) { if (ti < 0) ti = i; else if (ei < 0) ei = i; }
+      }
     }
     if (ti < 0) continue;                       // 表头或不带时间的行
     const t = csvTime(cells[ti]);
-    const end = ei >= 0 ? csvTime(cells[ei]) : null;
-    const text = normLine(cells.filter((c, i) => i !== ti && i !== ei).join(' '));
-    if (!text || !isFinite(t)) continue;
+    if (t === null || !isFinite(t)) continue;
+    const end = (ei >= 0 && ei < cells.length) ? csvTime(cells[ei]) : null;
+    const text = (xi >= 0 && xi < cells.length)
+      ? normLine(cells[xi])
+      : normLine(cells.filter((c, i) => i !== ti && i !== ei).join(' '));
+    if (!text) continue;
     const line = { t: Math.max(0, t), text: text };
     if (end != null && end > t) line.dur = Math.max(0.2, end - t);
     out.push(line);
@@ -2276,6 +2585,8 @@ const Renderer = {
     const h = this.frame.clientHeight || 800;
     const fs = Math.max(18, h * 0.088 * (S.fs / 100));
     this.stack.style.setProperty('--fs', fs.toFixed(1) + 'px');
+    /* 第二轨按 --fs 缩一号；变量放到 frame 上，两条歌词层都能算 */
+    this.frame.style.setProperty('--fs', fs.toFixed(1) + 'px');
     this.stack.style.setProperty('--lh', (S.lh / 100).toFixed(3));
     /* 字距：每种样式有自己的基准，再乘用户倍数（100 = 原样） */
     const baseTr = S.style === 'vertical' ? 0.18
@@ -2326,6 +2637,7 @@ const Renderer = {
   fill(idx) {
     const stack = this.stack;
     stack.innerHTML = '';
+    this._wP = [];
     const cap = S.cap;
     const from = cap ? -1 : 0;
     const to = cap ? 1 : 0;
@@ -2384,6 +2696,14 @@ const Renderer = {
     this.updateWords(time, idx);
   },
 
+  /* 一个字的填充进度 0..1。words[c] 由解析器保证与显示字符一一对应；
+     gw=1 表示整词同步推进（英文词不再被拆成逐字母拖尾）。 */
+  wordProgress(w, time, fallbackT) {
+    if (!w) return 1;
+    if (w.gw) return Math.min(1, Math.max(0, (time - w.gt) / Math.max(0.01, w.gd)));
+    return Math.min(1, Math.max(0, (time - (w.t == null ? fallbackT : w.t)) / Math.max(0.01, w.d || 0.01)));
+  },
+
   updateWords(time, idx) {
     if (idx < 0 || !this.curEl) return;
     const line = LINES[idx];
@@ -2391,21 +2711,22 @@ const Renderer = {
     const chars = this.curEl.children;
     if (!chars.length || !chars[0].classList.contains('char')) return;
     if (S.style !== 'karaoke') return;
+    /* 写前比对：0.5% 一档，没变就不碰 style（旧实现每帧对每个字无条件 setProperty，
+       叠加逐字渐变 + 滤镜，老机器上每帧重绘整行） */
+    const last = this._wP || (this._wP = []);
+    const put = (c, p) => {
+      const v = Math.round(p * 200) / 2;
+      if (last[c] === v) return;
+      last[c] = v;
+      chars[c].style.setProperty('--p', v.toFixed(1) + '%');
+    };
     const ws = line.words;
     if (!ws || !ws.length) {
       const n = chars.length;
       const p = Math.min(1, Math.max(0, (time - line.t) / Math.max(0.1, line.dur)));
-      for (let c = 0; c < n; c++) {
-        const local = Math.min(1, Math.max(0, (p * n) - c));
-        chars[c].style.setProperty('--p', (local * 100).toFixed(1) + '%');
-      }
+      for (let c = 0; c < n; c++) put(c, Math.min(1, Math.max(0, (p * n) - c)));
     } else {
-      for (let c = 0; c < chars.length; c++) {
-        const w = ws[c];
-        if (!w) { chars[c].style.setProperty('--p', '100%'); continue; }
-        const local = Math.min(1, Math.max(0, (time - w.t) / Math.max(0.01, w.d)));
-        chars[c].style.setProperty('--p', (local * 100).toFixed(1) + '%');
-      }
+      for (let c = 0; c < chars.length; c++) put(c, this.wordProgress(ws[c], time, line.t));
     }
   },
 
@@ -2512,15 +2833,21 @@ const Renderer = {
   hud(tc, srcName, stateName, showTc, locked) {
     const tl = $('#hudTL'), br = $('#hudBR');
     if (!tl) return;
+    /* 每帧调用：先比对再写，读数没变不碰 DOM */
+    const h = this._hud || (this._hud = {});
+    const put = (el, val) => { if (el && h[el.id] !== val) { h[el.id] = val; el.textContent = val; } };
     tl.style.display = 'flex';
-    br.style.display = showTc ? 'flex' : 'none';
-    $('#hudSrc').textContent = srcName || 'INTERNAL';
+    const bd = showTc ? 'flex' : 'none';
+    if (h.brDisp !== bd) { h.brDisp = bd; br.style.display = bd; }
+    put($('#hudSrc'), srcName || 'INTERNAL');
     const st = $('#hudState');
-    st.textContent = stateName || 'STANDBY';
+    const stTxt = stateName || 'STANDBY';
+    if (h.hudState !== stTxt) { h.hudState = stTxt; st.textContent = stTxt; }
     /* 外部时间码失锁时把状态标红，台上扫一眼就能看见 */
-    st.style.color = (locked === false) ? '#ff5a5a' : '';
-    $('#hudTc').textContent = tc;
-    $('#hudFps').textContent = S.fps + 'FPS';
+    const stColor = (locked === false) ? '#ff5a5a' : '';
+    if (h.stateColor !== stColor) { h.stateColor = stColor; st.style.color = stColor; }
+    put($('#hudTc'), tc);
+    put($('#hudFps'), S.fps + 'FPS');
   },
 
   /* 倒计时与临时上屏：独立于歌词层，不参与歌词渲染的换行判断 */
@@ -2553,6 +2880,22 @@ const Renderer = {
     }
   }
 };
+
+/* =====================================================================
+   第二歌词轨（v1.6.0）
+   双语翻译 / 和声 / 提示语：自己的时间轴（LINES2）与偏移，取不到就空着，
+   绝不回退去显示主歌词 —— 两条轨的内容本来就是两回事。
+   ===================================================================== */
+function subLineAt(t) {
+  if (!(S.sub && S.sub.on) || !LINES2.length) return '';
+  const tt = t + (Number(S.sub.offset) || 0) / 1000;
+  const i = indexAt(tt, LINES2);
+  return i >= 0 ? LINES2[i].text : '';
+}
+function subWants(where) {
+  const v = (S.sub && S.sub.target) || 'both';
+  return v === 'both' || v === where;
+}
 
 /* =====================================================================
    输出窗口主循环
@@ -2601,6 +2944,7 @@ const OutApp = {
   snap: { song: 0, tc: 0, running: false, locked: false, at: 0 },
   blackout: false,
   linesRef: null,
+  _sub: null,
 
   init() {
     Renderer.init();
@@ -2613,6 +2957,7 @@ const OutApp = {
       const t = this.now();
       Renderer.render(t, this.blackout);
       Renderer.overlay();
+      this.renderSub(t);
       const tc = secToTc(this.nowTc(t), S.fps);
       const ext = S.src !== 'internal';
       const st = !this.snap.running ? 'STANDBY' : (ext && this.snap.locked ? 'RUN · LOCK' : (ext ? 'RUN · FREE' : 'RUN'));
@@ -2652,6 +2997,30 @@ const OutApp = {
     };
     document.addEventListener('fullscreenchange', onFsChange);
     document.addEventListener('webkitfullscreenchange', onFsChange);
+    /* 监视墙心跳：每秒一条，控制台靠它判断这块屏还在不在、停在哪一行 */
+    setInterval(() => this.hb(), 1000);
+    this.hb();
+  },
+
+  hb() {
+    const t = this.now();
+    const idx = LINES.length ? indexAt(t) : -1;
+    Bus.send('hb', {
+      from: 'output', song: t, idx: idx, running: !!this.snap.running,
+      fs: FS.isNative(), bo: !!this.blackout,
+      txt: idx >= 0 ? LINES[idx].text : ''
+    });
+  },
+
+  /* 第二轨：内容变了才写 DOM，帧循环里每帧比一次字符串比改 textContent 便宜 */
+  renderSub(t) {
+    const el = $('#subTrk');
+    if (!el) return;
+    const txt = subWants('out') ? subLineAt(t) : '';
+    if (this._sub === txt) return;
+    this._sub = txt;
+    el.textContent = txt;
+    el.classList.toggle('on', !!txt);
   },
 
   now() {
@@ -2679,18 +3048,16 @@ const OutApp = {
     } else if (msg.type === 'state') {
       const prevStyle = S.style, prevBg = S.bg, prevRatio = S.ratio;
       if (msg.S) S = Object.assign({}, DEF_STATE, msg.S);
-      if (msg.lineCount !== undefined) { /* lines come via full */ }
-      if (Array.isArray(msg.lines)) {
-        LINES = msg.lines;
-        META = msg.meta || META;
-        Renderer.build();
-      }
+      if (Array.isArray(msg.lines2)) LINES2 = msg.lines2;
+      /* 歌词只认 'lines' 消息：state 里若也带 lines，每次改样式/偏移都会换成一个新数组，
+         Renderer 的换歌淡入（LINES !== lastLinesRef）就被误触发，投屏整屏闪黑 240ms。 */
       if (prevStyle !== S.style) { Renderer.build(); }
       if (prevBg !== S.bg) Renderer.setBackground();
       if (prevRatio !== S.ratio) Renderer.layout();
       Renderer.applyStyle();
     } else if (msg.type === 'lines') {
       LINES = msg.lines || [];
+      if (Array.isArray(msg.lines2)) LINES2 = msg.lines2;
       META = msg.meta || META;
       Renderer.build();
     } else if (msg.type === 'blackout') {
@@ -2734,7 +3101,7 @@ const OutApp = {
 /* =====================================================================
    舞台屏（v1.5.2）
    第三窗口，给乐手 / 主唱：只有当前行、下一行和到下一行的剩余时间。
-   五种排版（居中 / 提词 / 上下 / 单行 / 逐字）靠 #stageView 上的 sv-* 类切换，
+   排版（居中 / 提词 / 上下 / 单行 / 逐字 / 竖排 / 双语）靠 #stageView 上的 sv-* 类切换，
    样式键在 S.stage.style，控制台改完随 state 一起推过来。
    ===================================================================== */
 const StageApp = {
@@ -2749,6 +3116,9 @@ const StageApp = {
     requestAnimationFrame(loop);
     /* 后台节流兜底：舞台屏被切到后台时 rAF 会停，定时器接着刷 */
     setInterval(() => { if (Date.now() - (this.lastRaf || 0) > 200) this.frame(); }, 120);
+    /* 监视墙心跳：舞台屏在后台被节流时，这条仍按秒走 */
+    setInterval(() => this.hb(), 1000);
+    this.hb();
     document.addEventListener('keydown', e => {
       if (e.key === 'f' || e.key === 'F') this.enterFs();
       if (e.key === 'Escape' && FS.isNative()) FS.exit();
@@ -2757,20 +3127,49 @@ const StageApp = {
     this.frame();
   },
 
-  /* 排版：a 居中双行 / b 提词 / c 上下 / d 单行 / k 逐字 */
+  /* 排版：a 居中双行 / b 提词 / c 上下 / d 单行 / k 逐字 / v 竖排 / e 双语 */
+  stageStyle() { return (S.stage && S.stage.style) || 'a'; },
+
   applyStyle() {
     const v = document.getElementById('stageView');
     if (!v) return;
-    const want = 'sv-' + ((S.stage && S.stage.style) || 'a');
-    if (v.dataset.sv === want) return;
+    /* 字号倍率（v1.6.0）：控制台随时推过来；只在变化时写一次，不跟每帧抢样式 */
+    const k = String((S.stage && S.stage.scale) || 1);
+    if (v.dataset.svk !== k) {
+      v.dataset.svk = k;
+      v.style.setProperty('--svk', k);
+      this._v = {}; this._kKey = null; this._ccKey = '';
+    }
+    const want = 'sv-' + this.stageStyle();
+    const kara = this.karaActive() ? '1' : '0';
+    if (v.dataset.sv === want && v.dataset.kara === kara) return;
     v.dataset.sv = want;
+    v.dataset.kara = kara;
     v.className = want;
     /* 换版式后 svCur 可能是纯文本也可能是逐字 span，缓存全部作废，下一帧重建 */
     this._v = {};
     this._kKey = null;
   },
 
-  isKaraoke() { return ((S.stage && S.stage.style) || 'a') === 'k'; },
+  isKaraoke() { return this.stageStyle() === 'k'; },
+
+  /* 逐字点亮：k 版式天生逐字；a/b/c/d 在「逐字点亮（叠加）」打开时也逐字，不必换版式。
+     竖排 / 双语不叠加：竖排是列方向填充、双语要给第二轨留位置，硬叠会互相打架。 */
+  karaActive() {
+    const st = this.stageStyle();
+    if (st === 'k') return true;
+    if (S.stage && S.stage.kara === false) return false;
+    return st === 'a' || st === 'b' || st === 'c' || st === 'd';
+  },
+
+  hb() {
+    const t = this.now();
+    const idx = LINES.length ? indexAt(t) : -1;
+    Bus.send('hb', {
+      from: 'stage', song: t, idx: idx, running: !!this.snap.running,
+      fs: FS.isNative(), txt: idx >= 0 ? LINES[idx].text : ''
+    });
+  },
 
   now() {
     if (!this.snap.running) return this.snap.song;
@@ -2786,9 +3185,11 @@ const StageApp = {
       this.snap.at = msg.t || Date.now();
     } else if (msg.type === 'state') {
       if (msg.S) S = Object.assign({}, DEF_STATE, msg.S);
-      if (Array.isArray(msg.lines)) { LINES = msg.lines; META = msg.meta || META; this._v = {}; }
+      /* 同 OutApp：歌词只走 'lines' 消息，state 不带 lines，否则每次改参数都会清缓存重建 */
+      if (Array.isArray(msg.lines2)) LINES2 = msg.lines2;
     } else if (msg.type === 'lines') {
       LINES = msg.lines || [];
+      if (Array.isArray(msg.lines2)) LINES2 = msg.lines2;
       META = msg.meta || META;
       this._v = {};
     }
@@ -2809,9 +3210,16 @@ const StageApp = {
     const idx = LINES.length ? indexAt(t) : -1;
     const cur = idx >= 0 ? LINES[idx] : null;
     const nxt = idx >= 0 ? (LINES[idx + 1] || null) : (LINES[0] || null);
-    if (this.isKaraoke()) this.paintCur(cur, t);
+    if (this.karaActive()) this.paintCur(cur, t);
     else this.textCur(cur);
     this.setText('svNext', nxt ? nxt.text : '');
+    /* 第二轨（双语 / 和声）：压左下，只在这块屏被选中时显示 */
+    const subTxt = subWants('stage') ? subLineAt(t) : '';
+    if (this._sub !== subTxt) {
+      this._sub = subTxt;
+      const sb = document.getElementById('svSub');
+      if (sb) { sb.textContent = subTxt; sb.classList.toggle('on', !!subTxt); }
+    }
 
     /* 剩余时间：有下一行就到下一行起点，末行给到本行结束 */
     let left = 0;
@@ -2842,7 +3250,8 @@ const StageApp = {
       const el = document.getElementById('svCur');
       if (el) { el.textContent = ''; el.classList.remove('dim'); }
     }
-    this.setText('svCur', cur ? cur.text : (LINES.length ? '…' : '—'));
+    const el0 = document.getElementById('svCur');
+    this.setText('svCur', cur && el0 ? this.wrapBalanced(cur.text, el0) : (cur ? cur.text : (LINES.length ? '…' : '—')));
     const el = document.getElementById('svCur');
     if (el) {
       const wantDim = !cur;
@@ -2850,12 +3259,65 @@ const StageApp = {
     }
   },
 
+  /* 长行断成两行：按实际字宽测量，优先落在标点或空格后，且两行尽量等长。
+     浏览器自带的折行会在中文词中间硬断，主唱一眼扫过去容易卡壳。
+     返回值只在文本/宽度/字号变化时重算（按 key 缓存）。 */
+  _wc: null,
+  _cc: -1,
+  /* 均衡断点：返回断在第几个字（-1 = 不断）。纯文本版式插 \n，逐字版式插 <br>，共用同一套测量 */
+  cutAt(s, el) {
+    const maxPx = el && el.clientWidth || 0;
+    if (!el || maxPx < 80 || String(s).length < 9) return -1;
+    const cs = window.getComputedStyle ? getComputedStyle(el) : null;
+    if (!cs) return -1;
+    const key = 'C|' + cs.fontSize + '|' + cs.fontWeight + '|' + cs.fontFamily + '|' + cs.letterSpacing + '|' + maxPx + '|' + s;
+    if (this._ccKey === key) return this._cc;
+    let cut = -1;
+    const cv = this._mc || (this._mc = document.createElement('canvas'));
+    const c = cv.getContext('2d');
+    try {
+      c.font = (cs.fontWeight || '800') + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+      const ls = parseFloat(cs.letterSpacing) || 0;
+      const chars = Array.from(s);
+      const total = c.measureText(s).width + ls * chars.length;
+      if (total > maxPx) {
+        const half = total / 2;
+        let acc = 0;
+        for (let i = 0; i < chars.length - 1; i++) {
+          acc += c.measureText(chars[i]).width + ls;
+          if (acc >= half) { cut = i + 1; break; }
+        }
+        if (cut > 0 && cut < chars.length) {
+          /* 在均衡点附近找标点 / 空格，优先断在标点后 */
+          const PUNC = '，。、；：！？,.;:!?…—）)】」』 ';
+          for (let d = 0; d <= 3; d++) {
+            const a = cut + d, b = cut - d;
+            if (a < chars.length - 1 && PUNC.indexOf(chars[a - 1]) >= 0) { cut = a; break; }
+            if (b > 1 && PUNC.indexOf(chars[b - 1]) >= 0) { cut = b; break; }
+          }
+        } else cut = -1;
+      }
+    } catch (e) { cut = -1; }
+    this._ccKey = key; this._cc = cut;
+    return cut;
+  },
+  wrapBalanced(text, el) {
+    const s = String(text == null ? '' : text);
+    if (!el || s.length < 9 || s.indexOf('\n') >= 0) return s;
+    const cut = this.cutAt(s, el);
+    if (cut <= 0 || cut >= s.length) return s;
+    const chars = Array.from(s);
+    return chars.slice(0, cut).join('').replace(/\s+$/, '') + '\n' + chars.slice(cut).join('').replace(/^\s+/, '');
+  },
+
   /* 逐字版式：像 KTV，唱到哪亮到哪。
      有 words 用逐字时间；没有就按行进度把整行均分到每个字（和观众层的兜底一致） */
   paintCur(line, t) {
     const el = document.getElementById('svCur');
     if (!el) return;
-    const key = line ? 'L' + line.t + '|' + line.text : 'N';
+    const st = this.stageStyle();
+    /* 版式进 key：同一行在「逐字」与「逐字叠加」下结构不同，必须重建 */
+    const key = st + '|' + (line ? 'L' + line.t + '|' + line.text : 'N');
     if (!this._kOn || this._kKey !== key) {
       this._kOn = true; this._kKey = key;
       el.textContent = '';
@@ -2863,9 +3325,12 @@ const StageApp = {
       if (el.classList.contains('dim') !== wantDim) el.classList.toggle('dim', wantDim);
       this._kChars = null; this._kp = [];
       if (!line) { el.textContent = LINES.length ? '…' : '—'; return; }
+      /* a/b/c/d 叠加逐字时仍要均衡断两行：断点插 <br>，逐字单元照样按时间点亮 */
+      const cut = st === 'k' ? -1 : this.cutAt(line.text, el);
       const frag = document.createDocumentFragment();
       const chars = [];
-      Array.from(line.text).forEach(ch => {
+      Array.from(line.text).forEach((ch, i) => {
+        if (i === cut) frag.appendChild(document.createElement('br'));
         const sp = document.createElement('span');
         sp.className = 'kch';
         sp.textContent = ch === ' ' ? '\u00A0' : ch;
@@ -2885,15 +3350,14 @@ const StageApp = {
       for (let c = 0; c < n; c++) this.kpSet(chars, c, Math.min(1, Math.max(0, p * n - c)));
     } else {
       for (let c = 0; c < n; c++) {
-        const w = ws[c];
-        this.kpSet(chars, c, !w ? 1 : Math.min(1, Math.max(0, (t - w.t) / Math.max(0.01, w.d))));
+        this.kpSet(chars, c, Renderer.wordProgress(ws[c], t, line.t));
       }
     }
   },
 
-  /* 每字的填充进度只写变化的那几个，60fps 下别整行重排 */
+  /* 每字的填充进度只写变化的那几个，60fps 下别整行重排；0.5% 一档，肉眼无差 */
   kpSet(chars, c, p) {
-    const v = (p * 100).toFixed(1) + '%';
+    const v = (Math.round(p * 200) / 2).toFixed(1) + '%';
     if (this._kp[c] === v) return;
     this._kp[c] = v;
     chars[c].style.setProperty('--p', v);
@@ -3176,8 +3640,10 @@ const UI = {
   },
 
   payload() {
+    /* 不带 lines：歌词单走 'lines' 消息。state 里塞一份 lines 每次都是新数组，
+       输出层按引用判断「换歌」会误触发整屏淡入（改任何参数投屏就闪一下） */
     return {
-      S: S, lines: LINES, meta: META,
+      S: S, lines2: LINES2, meta: META,
       song: Clock.nowSong(), tc: Clock.nowTc(), running: Clock.running
     };
   },
@@ -3209,7 +3675,7 @@ const UI = {
         const v = prompt('输入新时间（秒 或 mm:ss.xx）', l.t.toFixed(2));
         if (v == null) return;
         const nv = parseTimeStr(v);
-        if (isFinite(nv)) { LINES[i].t = nv; LINES = sortLines(LINES); saveState(); this.renderList(); Bus.send('lines', { lines: LINES, meta: META }); }
+        if (isFinite(nv)) { LINES[i].t = nv; LINES = sortLines(LINES); saveState(); this.renderList(); Bus.send('lines', { lines: LINES, lines2: LINES2, meta: META }); }
       });
       frag.appendChild(row);
     }
@@ -3259,6 +3725,7 @@ const UI = {
       const led = $('#ledIn');
       if (led) this._a(led, 'class', 'led' + (Clock.locked || S.src === 'internal' ? ' live' : (Clock.running ? ' warn' : '')));
       this.highlight(now);
+      MidiAuto.tick(now, Clock.running);
       this.sync();
       /* MIDI 收发计数：这两个读数只在真用 MIDI 时才动，写前比对省掉每帧重排 */
       if (Mtc.frames) this._t($('#midiFrames'), Mtc.frames + '');
@@ -3509,7 +3976,7 @@ const Cast = {
     };
     setTimeout(place, 80);
     setTimeout(place, 700);
-    const push = () => { Bus.send('state', UI.payload()); Bus.send('lines', { lines: LINES, meta: META }); };
+    const push = () => { Bus.send('state', UI.payload()); Bus.send('lines', { lines: LINES, lines2: LINES2, meta: META }); };
     [0, 300, 1000, 2500].forEach(d => setTimeout(push, d));
     this.monitor();
     return w;
@@ -3539,7 +4006,7 @@ const Cast = {
     };
     setTimeout(place, 80);
     setTimeout(place, 700);
-    const push = () => { Bus.send('state', UI.payload()); Bus.send('lines', { lines: LINES, meta: META }); };
+    const push = () => { Bus.send('state', UI.payload()); Bus.send('lines', { lines: LINES, lines2: LINES2, meta: META }); };
     [0, 300, 1000].forEach(d => setTimeout(push, d));
     return w;
   },
@@ -3552,6 +4019,120 @@ const Cast = {
         ConsoleApp.setOffline();
       }
     }, 2000);
+  }
+};
+
+/* =====================================================================
+   屏幕热插拔 / DPI 变化（v1.6.0）
+   支持 getScreenDetails 的浏览器有 screenschange 事件，直接挂；
+   不支持的退化成 2 秒一次的指纹比对（副屏插拔、改分辨率、跨屏拖动改 DPI 都能抓到）。
+   变化后重画副屏下拉并广播 state，让输出/舞台窗口按新尺寸重算字号。
+   ===================================================================== */
+const ScreenWatch = {
+  sig: '',
+  timer: 0,
+  hooked: false,
+  init() {
+    this.sig = this.fingerprint();
+    this.hook();
+    if (!this.timer) {
+      this.timer = setInterval(() => {
+        const s = this.fingerprint();
+        if (s !== this.sig) { this.sig = s; this.onChange('poll'); }
+      }, 2000);
+    }
+  },
+  /* getScreenDetails 可能是启动后才授权的，所以拿到 details 时再挂一次 */
+  hook() {
+    const d = Cast.details;
+    if (!d || this.hooked || typeof d.addEventListener !== 'function') return;
+    try {
+      d.addEventListener('screenschange', () => this.onChange('event'));
+      this.hooked = true;
+    } catch (e) { }
+  },
+  fingerprint() {
+    const scr = Cast.screens().map(s => [s.label || '', Math.round(s.width), Math.round(s.height), s.availLeft, s.availTop].join(':')).join('|');
+    const w = window.screen || {};
+    return [scr, w.width, w.height, w.availWidth, w.availHeight, window.devicePixelRatio || 1].join('|');
+  },
+  onChange(why) {
+    this.sig = this.fingerprint();
+    this.hook();
+    if ('getScreenDetails' in window) {
+      window.getScreenDetails().then(d => { Cast.details = d; this.hook(); Cast.renderSelect(); Cast.syncUI(); }).catch(() => { });
+    } else if (Cast.renderSelect) { Cast.renderSelect(); Cast.syncUI(); }
+    Bus.send('state', UI.payload());
+    toast('屏幕变化（' + (why === 'event' ? '系统通知' : '指纹比对') + '）：已重枚举副屏，舞台字号按新比例重算');
+  }
+};
+
+/* =====================================================================
+   跨 origin 迁移提示（v1.6.0）
+   localStorage 按 origin 隔离：端口 17321 → 17331、或者换了机器，存档就“看不见”了。
+   存档时顺手把同一份 JSON 镜像给本地服务（/api/mirror，落系统临时目录），
+   新 origin 启动、自己又没有存档时，在「工程」里给一句提示 + 一键导入。
+   桌面壳每次都是同一个 origin（127.0.0.1:17321 起），这里主要救浏览器里换端口的现场。
+   ===================================================================== */
+const Migrate = {
+  mirror: null,
+  _t: 0,
+  push() {
+    if (!/^https?:$/.test(location.protocol)) return;
+    clearTimeout(this._t);
+    this._t = setTimeout(() => {
+      fetch('/api/mirror', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ origin: location.origin, state: { S, LINES, LINES2, META, savedAt: Date.now() } }),
+        signal: AbortSignal.timeout(6000)
+      }).catch(() => { });
+    }, 2500);
+  },
+  async check() {
+    if (!/^https?:$/.test(location.protocol)) return;
+    try { if (localStorage.getItem(LS_STATE)) return; } catch (e) { return; }
+    let j = null;
+    try {
+      const r = await fetch('/api/mirror', { cache: 'no-store', signal: AbortSignal.timeout(4000) });
+      j = await r.json();
+    } catch (e) { return; }
+    if (!j || !j.ok || !j.state || !j.meta) return;
+    if (j.meta.origin === location.origin) return;
+    this.mirror = j;
+    const box = $('#migBox');
+    if (!box || !$('#migInfo')) return;
+    $('#migInfo').textContent = '本机上一份存档来自 ' + (j.meta.origin || '另一地址') +
+      '（' + new Date(j.meta.savedAt).toLocaleString() + ' · ' + (j.meta.lines || 0) + ' 行' +
+      (j.meta.title ? ' · ' + j.meta.title : '') + '），当前地址没有存档。';
+    box.style.display = 'block';
+  },
+  apply() {
+    const j = this.mirror;
+    if (!j || !j.state) return;
+    const st = j.state;
+    if (st.S) {
+      S = Object.assign({}, DEF_STATE, st.S);
+      /* 老存档里可能缺后加的嵌套块，逐块补齐，避免 S.stage.scale 之类取到 undefined */
+      ['cast', 'stage', 'mtcOut', 'midiAuto', 'sub'].forEach(k => {
+        S[k] = Object.assign({}, DEF_STATE[k] || {}, S[k] || {});
+      });
+    }
+    LINES = Array.isArray(st.LINES) ? st.LINES : [];
+    LINES2 = Array.isArray(st.LINES2) ? st.LINES2 : [];
+    if (st.META) META = Object.assign({ title: '', artist: '', source: '' }, st.META);
+    _slotCache = null; _cueRows = null;
+    Clock.songIdx = 0;
+    applyTheme();
+    saveState();
+    try { Cast.init(); } catch (e) { }
+    syncSubUI(); syncMidiAutoUI();
+    UI.sync(); UI.renderList();
+    Bus.send('state', UI.payload());
+    Bus.send('lines', { lines: LINES, lines2: LINES2, meta: META });
+    const box = $('#migBox');
+    if (box) box.style.display = 'none';
+    toast('已导入上一份存档：' + LINES.length + ' 行');
   }
 };
 
@@ -3569,6 +4150,14 @@ const ConsoleApp = {
     Clock.songIdx = S.songIdx || 0;
     applyTheme();
     Cast.init();
+    ScreenWatch.init();
+    window.LyricMirror = Migrate;
+    Migrate.check();
+    bindV160();
+    syncSubUI();
+    syncMidiAutoUI();
+    /* 心跳超时是按「多久没来」判的：每秒自己重算一次，不能等新心跳才刷新 */
+    setInterval(() => Mon.refresh(true), 1000);
     /* 系统深浅色变化时，只有「自动」才需要重算 */
     try {
       window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
@@ -3582,6 +4171,7 @@ const ConsoleApp = {
     Bus.listen(msg => {
       if (msg.type === 'hello' && msg.from === 'output') this.onOutputConnected();
       else if (msg.type === 'hello' && msg.from === 'stage') this.onStageConnected();
+      else if (msg.type === 'hb') { Mon.seen(msg); Mon.refresh(); }
       /* 输出层进全屏失败会回报：控制台给出可执行的手势指引，而不是静默 */
       else if (msg.type === 'fs' && msg.ok === 0) {
         toast('浏览器拒绝脚本全屏，已改为窗口铺满；真全屏请在输出窗口按 ⌃⌘F（macOS）/ F11');
@@ -3726,7 +4316,11 @@ const ConsoleApp = {
     _cueRows = null;
     saveState();
     UI.renderList(); UI.sync();
-    Bus.send('lines', { lines: LINES, meta: META });
+    Bus.send('lines', { lines: LINES, lines2: LINES2, meta: META });
+    /* 事件表是按曲目存的：切歌要换表，游标也要归零，否则会拿上一首的位置去比 */
+    MidiAuto.lastSong = '';
+    MidiAuto.lastT = null;
+    renderMidiEvts();
     toast('切歌 · ' + (e.title || ''));
   },
 
@@ -3752,21 +4346,31 @@ const ConsoleApp = {
     $('#audioFile').onchange = ev => {
       const f = ev.target.files[0]; if (!f) return;
       if (!Clock.audio) { Clock.audio = new Audio(); Clock.audio.preload = 'auto'; }
-      if (Clock.audio.src && Clock.audio.src.startsWith('blob:')) URL.revokeObjectURL(Clock.audio.src);
+      const el = Clock.audio;
+      const prevUrl = el.src && el.src.startsWith('blob:') ? el.src : '';
+      /* 换音频先停车：旧源被换掉后元素是暂停态，Clock.running 若还挂着 true，
+         控制台显示「运行」而时间停在 0 不动（旧实现就是这个状态） */
+      try { el.pause(); } catch (e) { }
+      Clock.running = false;
       /* 换音频要同时清掉无音频时留下的 wall 时钟，否则两条时间源会打架 */
       Clock.useWall = false;
       Clock.wallOffset = 0;
       Clock.wallStart = Date.now();
-      Clock.audio.src = URL.createObjectURL(f);
-      try { Clock.audio.currentTime = 0; } catch (e) { }
+      /* currentTime=0 必须等元数据就绪再设：刚换 src 时 readyState=HAVE_NOTHING，设了会被忽略 */
+      el.onloadedmetadata = () => { try { el.currentTime = 0; } catch (e) { } };
+      const url = URL.createObjectURL(f);
+      el.src = url;
+      /* 旧 blob 等新源生效后再回收（立刻 revoke 会打断正在读的旧句柄） */
+      if (prevUrl && prevUrl !== url) setTimeout(() => { try { URL.revokeObjectURL(prevUrl); } catch (e) { } }, 2000);
       $('#audioName').textContent = f.name.slice(0, 18);
       /* 载入了音频但时间码源还挂在 LTC / WS 上时，歌词根本不会跟音频走 */
       if (S.src !== 'internal') {
         const nm = { ltc: 'LTC', mtc: 'MTC', ws: '网络' }[S.src] || S.src;
         toast('音频已载入，但时间码源仍是「' + nm + '」；切到「内部」才由音频驱动');
       } else {
-        toast('音频已载入');
+        toast('音频已载入，按 GO 开始');
       }
+      UI.sync();
     };
     $('#btnDemo').onclick = () => this.loadSample(false);
 
@@ -3893,7 +4497,8 @@ const ConsoleApp = {
       }
       const cur = rawSong();
       const delta = LINES[idx].t - cur;
-      S.offset += delta * 1000;
+      /* 与滑杆同一个上限，跑飞的外部时间码不能把偏移一次推爆 */
+      S.offset = clampOffset(S.offset + delta * 1000);
       saveState(); UI.sync(); Bus.send('state', UI.payload());
       toast('已对齐第 ' + (idx + 1) + ' 行');
     };
@@ -3952,7 +4557,7 @@ const ConsoleApp = {
       _cueRows = null;
       saveState();
       UI.renderList(); UI.sync();
-      Bus.send('lines', { lines: LINES, meta: META });
+      Bus.send('lines', { lines: LINES, lines2: LINES2, meta: META });
       toast('第 ' + (idx + 1) + ' 行 → ' + secToTc(tc, S.fps));
       if (S.tcMode !== 'cue') {
         S.tcMode = 'cue';
@@ -3998,7 +4603,7 @@ const ConsoleApp = {
       delete st.api;
       const proj = {
         app: 'livelyric', ver: APP_VER, at: new Date().toISOString(),
-        state: st, lines: LINES, meta: META
+        state: st, lines: LINES, lines2: LINES2, meta: META
       };
       const blob = new Blob([JSON.stringify(proj, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -4058,17 +4663,87 @@ const ConsoleApp = {
           })));
         }
         if (j.meta) META = Object.assign({ title: '', artist: '', source: '' }, j.meta);
+        LINES2 = Array.isArray(j.lines2) ? sortLines(j.lines2.map(l => ({
+          t: +l.t || 0, text: String(l.text == null ? '' : l.text), dur: +l.dur || 0, words: l.words || null
+        }))) : [];
         _slotCache = null; _cueRows = null;
         Clock.songIdx = 0;
-        saveState(); UI.sync(); UI.renderList(); this.renderSetlist();
+        saveState(); UI.sync(); UI.renderList(); this.renderSetlist(); syncSubUI(); syncMidiAutoUI();
         Bus.send('state', UI.payload());
-        Bus.send('lines', { lines: LINES, meta: META });
+        Bus.send('lines', { lines: LINES, lines2: LINES2, meta: META });
         toast('工程已导入：' + LINES.length + ' 行 · 歌单 ' + (S.setlist || []).length + ' 首');
       };
       r.readAsText(f, 'utf-8');
     };
 
-    /* --- CSV 导入 / SRT 导出（v1.5.0）--- */
+    /* --- CSV 导入 / SRT 导出（v1.5.0；列映射 v1.6.0）--- */
+    let _csvRaw = '', _csvName = '';
+    const csvSample = (det) => {
+      const rows = String(_csvRaw).replace(/\r\n?/g, '\n').split('\n').filter(r => r.trim());
+      return csvSplit(rows[det.header ? 1 : 0] || '');
+    };
+    const csvColText = (cells, i) => {
+      if (i < 0) return '不指定';
+      const s = String(cells[i] == null ? '' : cells[i]).trim();
+      return '第 ' + (i + 1) + ' 列' + (s ? ' · ' + s.slice(0, 10) : '');
+    };
+    const csvReadMap = () => ({
+      t: parseInt($('#csvColT').value, 10),
+      e: parseInt($('#csvColE').value, 10),
+      x: parseInt($('#csvColX').value, 10)
+    });
+    const csvPreview = () => {
+      const rows = parseCSV(_csvRaw, csvReadMap());
+      const box = $('#csvMapPreview');
+      if (box) {
+        box.textContent = rows.length
+          ? rows.slice(0, 3).map(l => secToTc(l.t, S.fps) + '  ' + l.text + (l.dur ? '  (' + l.dur.toFixed(2) + 's)' : '')).join('\n') +
+            '\n共 ' + rows.length + ' 行'
+          : '按当前映射解析出 0 行';
+      }
+      return rows;
+    };
+    const showCsvMap = (det) => {
+      const cells = csvSample(det);
+      const cols = Math.max(det.cols, cells.length);
+      const pairs = [['#csvColT', det.map.t], ['#csvColE', det.map.e], ['#csvColX', det.map.x]];
+      for (const [sel, cur] of pairs) {
+        const el = $(sel);
+        if (!el) continue;
+        el.innerHTML = '';
+        const none = document.createElement('option');
+        none.value = '-1'; none.textContent = '不指定';
+        el.appendChild(none);
+        for (let i = 0; i < cols; i++) {
+          const o = document.createElement('option');
+          o.value = String(i); o.textContent = csvColText(cells, i);
+          el.appendChild(o);
+        }
+        el.value = String(cur == null ? -1 : cur);
+      }
+      const head = $('#csvMapHead');
+      if (head) {
+        /* 表头里是用户文件的内容，只走 textContent，不拼 HTML */
+        head.textContent = '识别到 ' + cols + ' 列' + (det.header ? '（首行是表头）' : '（无表头）') + '，确认列映射后再导入';
+      }
+      const box = $('#csvMap');
+      if (box) box.classList.add('on');
+      csvPreview();
+    };
+    const applyCsv = (rows, name) => {
+      LINES = rows;
+      META = {
+        title: String(name || '').replace(/\.(csv|tsv|txt)$/i, '') || META.title,
+        artist: META.artist || '',
+        source: 'CSV · ' + name
+      };
+      _slotCache = null; _cueRows = null;
+      saveState();
+      UI.renderList(); UI.sync();
+      Bus.send('lines', { lines: LINES, lines2: LINES2, meta: META });
+      Bus.send('state', UI.payload());
+      toast('CSV 已载入 ' + LINES.length + ' 行');
+    };
     $('#btnCsv').onclick = () => $('#csvFile').click();
     $('#csvFile').onchange = ev => {
       const f = ev.target.files[0];
@@ -4076,22 +4751,32 @@ const ConsoleApp = {
       if (!f) return;
       const r = new FileReader();
       r.onload = () => {
-        const rows = parseCSV(String(r.result));
-        if (!rows.length) return toast('CSV 里没找到「起点,歌词」这样的行');
-        LINES = rows;
-        META = {
-          title: f.name.replace(/\.(csv|tsv|txt)$/i, '') || META.title,
-          artist: META.artist || '',
-          source: 'CSV · ' + f.name
-        };
-        _slotCache = null; _cueRows = null;
-        saveState();
-        UI.renderList(); UI.sync();
-        Bus.send('lines', { lines: LINES, meta: META });
-        Bus.send('state', UI.payload());
-        toast('CSV 已载入 ' + LINES.length + ' 行');
+        _csvRaw = String(r.result);
+        _csvName = f.name;
+        const det = detectCsvMap(_csvRaw);
+        const auto = parseCSV(_csvRaw);
+        /* 常规形态（无表头、起点就在第 1 列、能解析出行）直接进，不打扰现场；
+           列序不同 / 带表头就摊开映射表，免得「歌词,起点」这种表导 0 行还找不到原因 */
+        if (!det.header && det.map.t === 0 && auto.length) return applyCsv(auto, f.name);
+        if (!auto.length && det.map.t < 0) toast('没识别出时间列，已打开列映射');
+        showCsvMap(det);
       };
       r.readAsText(f, 'utf-8');
+    };
+    if ($('#btnCsvApply')) $('#btnCsvApply').onclick = () => {
+      const rows = csvPreview();
+      if (!rows.length) return toast('按当前映射解析出 0 行，检查「起点列」是否选对');
+      applyCsv(rows, _csvName);
+      $('#csvMap').classList.remove('on');
+    };
+    if ($('#btnCsvCancel')) $('#btnCsvCancel').onclick = () => $('#csvMap').classList.remove('on');
+    ['#csvColT', '#csvColE', '#csvColX'].forEach(sel => {
+      if ($(sel)) $(sel).onchange = () => csvPreview();
+    });
+    if ($('#btnMigLoad')) $('#btnMigLoad').onclick = () => Migrate.apply();
+    if ($('#btnMigSkip')) $('#btnMigSkip').onclick = () => {
+      const box = $('#migBox');
+      if (box) box.style.display = 'none';
     };
     $('#btnSrt').onclick = () => {
       const txt = buildSRT(LINES);
@@ -4395,6 +5080,31 @@ const ConsoleApp = {
       const w = Cast.openStage();
       if (w) toast('舞台屏已打开：窗口内按 F 可全屏');
     };
+    /* 逐字点亮叠加（v1.6.0）：a/b/c/d 也逐字，不必切到「逐字」版式 */
+    if ($('#swStageKara')) {
+      $('#swStageKara').classList.toggle('on', S.stage.kara !== false);
+      $('#swStageKara').onclick = () => {
+        S.stage.kara = S.stage.kara === false;
+        $('#swStageKara').classList.toggle('on', S.stage.kara !== false);
+        saveState();
+        Bus.send('state', UI.payload());
+        toast(S.stage.kara !== false ? '逐字点亮已开：居中 / 提词 / 上下 / 单行 也会逐字亮' : '逐字点亮已关：只有「逐字」版式逐字');
+      };
+    }
+    /* 字号倍率（v1.6.0）：4K 远看上调、小监视器近看下调；0.7–1.5，写进 state 让舞台屏自己套 */
+    if ($('#stageScale')) {
+      const sc = Math.max(0.7, Math.min(1.5, Number(S.stage.scale) || 1));
+      S.stage.scale = sc;
+      $('#stageScale').value = String(Math.round(sc * 100));
+      $('#stageScaleVal').textContent = sc.toFixed(2) + '×';
+      $('#stageScale').oninput = () => {
+        const v = Math.max(0.7, Math.min(1.5, Number($('#stageScale').value) / 100));
+        S.stage.scale = v;
+        $('#stageScaleVal').textContent = v.toFixed(2) + '×';
+        Bus.send('state', UI.payload());
+      };
+      $('#stageScale').onchange = () => { saveState(); };
+    }
 
     /* --- output --- */
     $('#btnOutput').onclick = () => { Cast.open(false); };
@@ -4471,7 +5181,7 @@ const ConsoleApp = {
     saveState();
     UI.renderList();
     UI.sync();
-    Bus.send('lines', { lines: LINES, meta: META });
+    Bus.send('lines', { lines: LINES, lines2: LINES2, meta: META });
     Bus.send('state', UI.payload());
     toast('已载入 ' + LINES.length + ' 行');
   },
@@ -4776,6 +5486,347 @@ function renderMidiBinds() {
     row.appendChild(kEl); row.appendChild(aEl); row.appendChild(del);
     box.appendChild(row);
   });
+}
+
+/* =====================================================================
+   MIDI 自动化（v1.6.0）
+   时间轴事件：到点往 MIDI 输出端口发 Note / CC / PC，用来切音色、切效果器、
+   触发灯光或任何收 PC / CC 的设备。事件挂在当前曲目上（songKey），
+   切歌自动换表；只在控制台跑，输出层与舞台屏不碰硬件。
+   ===================================================================== */
+const MidiAuto = {
+  port: null, portName: '', lastT: null, lastSong: '', sent: 0, lastErr: '',
+
+  list() {
+    const by = (S.midiAuto && S.midiAuto.by) || {};
+    return by[songKey()] || [];
+  },
+  setList(arr) {
+    if (!S.midiAuto) S.midiAuto = { on: false, port: '', by: {} };
+    if (!S.midiAuto.by) S.midiAuto.by = {};
+    S.midiAuto.by[songKey()] = arr;
+  },
+
+  async start() {
+    const acc = await MidiHub.ensure();
+    const outs = Array.from(acc.outputs.values());
+    if (!outs.length) throw new Error('未找到 MIDI 输出端口（先建一个，如 loopMIDI / IAC）');
+    const want = S.midiAuto && S.midiAuto.port;
+    const out = (want && outs.find(o => o.id === want || o.name === want)) || outs[0];
+    this.port = out;
+    this.portName = out.name;
+    S.midiAuto.on = true;
+    this.reset();
+    return out.name;
+  },
+  stop() {
+    if (S.midiAuto) S.midiAuto.on = false;
+    this.port = null;
+    this.portName = '';
+  },
+  reset() { this.lastT = null; this.lastSong = songKey(); },
+
+  send(bytes) {
+    if (!this.port) return;
+    try { this.port.send(bytes); this.sent++; }
+    catch (e) { this.lastErr = (e && e.message) || String(e); }
+  },
+
+  fire(e) {
+    const ch = Math.max(0, Math.min(15, (Number(e.ch) || 1) - 1));
+    const a = Math.max(0, Math.min(127, Math.round(Number(e.a) || 0)));
+    const b = Math.max(0, Math.min(127, Math.round(Number(e.b) || 0)));
+    if (e.kind === 'cc') this.send([0xB0 | ch, a, b]);
+    else if (e.kind === 'pc') this.send([0xC0 | ch, a]);
+    else {
+      this.send([0x90 | ch, a, b]);
+      /* 自动松开：只发 on 不发 off，接收端的音色会被按住，现场最难查 */
+      setTimeout(() => this.send([0x80 | ch, a, 0]), 120);
+    }
+  },
+
+  /* 只在 prev → now 之间跨过的事件发一次；一次跳太远（对齐、拖时间码、切歌）
+     整段跳过，否则按一下「下一行」会把中间几十条事件一口气喷给设备 */
+  tick(now, running) {
+    if (!S.midiAuto || !S.midiAuto.on) { this.lastT = null; return; }
+    if (this.lastSong !== songKey()) this.reset();
+    const prev = this.lastT;
+    this.lastT = now;
+    if (!running || prev === null) return;
+    const d = now - prev;
+    if (d < 0 || d > 1.5) return;
+    const arr = this.list();
+    for (let i = 0; i < arr.length; i++) {
+      const e = arr[i];
+      if (e.t > prev && e.t <= now) this.fire(e);
+    }
+  }
+};
+
+function evtLabel(e) {
+  const body = e.kind === 'cc' ? 'CC' + e.a + '=' + e.b
+    : (e.kind === 'pc' ? 'PC ' + e.a : 'Note ' + e.a + '·' + e.b);
+  return 'CH' + (e.ch || 1) + '  ' + body;
+}
+
+function renderMidiEvts() {
+  const box = $('#midiEvtList');
+  if (!box) return;
+  const arr = MidiAuto.list().slice().sort((a, b) => a.t - b.t);
+  const tag = $('#midiAutoTag');
+  if (tag) {
+    const on = !!(S.midiAuto && S.midiAuto.on);
+    tag.textContent = on ? ('ON · ' + arr.length) : (arr.length ? arr.length + ' 条' : 'OFF');
+    tag.className = 'tag' + (on ? ' ok' : '');
+  }
+  if (!arr.length) {
+    box.innerHTML = '<div style="padding:10px 0;font-size:11px;color:var(--mute);text-align:center">本首还没有事件</div>';
+    return;
+  }
+  box.innerHTML = '';
+  arr.forEach(e => {
+    const row = document.createElement('div');
+    row.className = 'mibind';
+    const kEl = document.createElement('span');
+    kEl.className = 'k';
+    kEl.textContent = fmtShort(e.t);
+    const aEl = document.createElement('span');
+    aEl.className = 'a';
+    aEl.textContent = evtLabel(e);
+    const del = document.createElement('button');
+    del.textContent = '×';
+    del.title = '删除这条事件';
+    del.onclick = () => {
+      const list = MidiAuto.list().filter(x => x !== e);
+      MidiAuto.setList(list);
+      saveState();
+      renderMidiEvts();
+    };
+    row.appendChild(kEl); row.appendChild(aEl); row.appendChild(del);
+    row.title = '点击把时间码定位到这条事件';
+    row.onclick = ev => {
+      if (ev.target === del) return;
+      Transport.seekSong(e.t);
+    };
+    box.appendChild(row);
+  });
+}
+
+function syncMidiAutoUI() {
+  const sw = $('#swMidiAuto');
+  const on = !!(S.midiAuto && S.midiAuto.on);
+  if (sw && sw.classList.contains('on') !== on) sw.classList.toggle('on', on);
+  const sel = $('#midiAutoPort');
+  if (sel) {
+    const outs = (MidiHub && MidiHub.outs) || [];
+    const cur = (S.midiAuto && S.midiAuto.port) || '';
+    const sig = outs.map(o => o.id + ':' + o.name).join('|') + '#' + cur;
+    if (sel.dataset.sig !== sig) {
+      sel.dataset.sig = sig;
+      sel.innerHTML = '';
+      const add = (v, t) => {
+        const o = document.createElement('option');
+        o.value = v; o.textContent = t;
+        sel.appendChild(o);
+      };
+      add('', outs.length ? '默认输出端口' : '未发现 MIDI 输出');
+      outs.forEach(o => add(o.id, o.name || o.id));
+      const hit = outs.find(o => o.id === cur || o.name === cur);
+      sel.value = hit ? hit.id : '';
+    }
+  }
+  renderMidiEvts();
+}
+
+/* 第二轨 UI：开关 / 偏移 / 上哪块屏 / 导入 */
+function syncSubUI() {
+  const sub = S.sub || {};
+  const sw = $('#swSub');
+  if (sw && sw.classList.contains('on') !== !!sub.on) sw.classList.toggle('on', !!sub.on);
+  const tag = $('#subTag');
+  if (tag) {
+    tag.textContent = sub.on ? ('ON · ' + LINES2.length + ' 行') : (LINES2.length ? LINES2.length + ' 行' : 'OFF');
+    tag.className = 'tag' + (sub.on ? ' ok' : '');
+  }
+  UI._v2($('#subOffset'), Number(sub.offset) || 0);
+  UI._t($('#subOffVal'), (sub.offset > 0 ? '+' : '') + (Number(sub.offset) || 0) + ' ms');
+  $$('#subTarget button').forEach(b => {
+    const want = b.dataset.subt === (sub.target || 'both');
+    if (b.classList.contains('on') !== want) b.classList.toggle('on', want);
+  });
+  const h = $('#subHint');
+  if (h && LINES2.length) {
+    const txt = '已载入 ' + LINES2.length + ' 行' + (sub.title ? ' · ' + sub.title : '');
+    if (h.dataset.txt !== txt) { h.dataset.txt = txt; h.textContent = txt; }
+  }
+}
+
+/* =====================================================================
+   监视墙（v1.6.0）
+   输出层与舞台屏每秒回报一次心跳。这里只看「最后一条心跳有多新」，
+   不猜画面内容：卡住、掉全屏、窗口被关，都表现为这一行变黄或变灰。
+   ===================================================================== */
+const Mon = {
+  data: { output: null, stage: null }, sig: '',
+
+  seen(m) {
+    if (!m || (m.from !== 'output' && m.from !== 'stage')) return;
+    this.data[m.from] = {
+      at: Date.now(), idx: m.idx, txt: m.txt || '', song: m.song || 0,
+      running: !!m.running, fs: !!m.fs, bo: !!m.bo
+    };
+  },
+
+  refresh(force) {
+    const box = $('#monWall');
+    if (!box) return;
+    const sig = JSON.stringify(this.data) + '|' + (force ? Math.floor(Date.now() / 1000) : '');
+    if (sig === this.sig) return;
+    this.sig = sig;
+    let live = 0;
+    ['output', 'stage'].forEach(k => {
+      const row = box.querySelector('[data-mon="' + k + '"]');
+      if (!row) return;
+      const d = this.data[k];
+      const age = d ? (Date.now() - d.at) / 1000 : 1e9;
+      const ok = !!d && age <= 3;
+      if (ok) live++;
+      row.classList.toggle('live', ok);
+      row.classList.toggle('stale', !!d && !ok);
+      const ln = row.querySelector('.ln');
+      const rt = row.querySelector('.rt');
+      if (!ok) {
+        ln.textContent = d ? ('信号中断 ' + Math.round(age) + 's') : '未打开';
+        rt.innerHTML = '<b>--</b>';
+        return;
+      }
+      ln.textContent = d.bo ? '清屏中' : (d.txt || (d.idx < 0 ? '待命 · 预滚空档' : '—'));
+      rt.innerHTML = '<b>' + secToTc(d.song, S.fps) + '</b><span class="fs' + (d.fs ? '' : ' off') + '">'
+        + (d.fs ? 'FULL' : 'WIN') + '</span>';
+    });
+    const tag = $('#monWallTag');
+    if (tag) {
+      tag.textContent = live === 2 ? '2/2 在线' : (live ? live + '/2 在线' : '离线');
+      tag.className = 'tag' + (live === 2 ? ' ok' : '');
+    }
+  }
+};
+
+/* =====================================================================
+   v1.6.0 三块新面板的绑定：MIDI 自动化 / 第二歌词轨 / 监视墙
+   ===================================================================== */
+function bindV160() {
+  const pushState = () => Bus.send('state', UI.payload());
+
+  /* --- MIDI 自动化 --- */
+  const swAuto = $('#swMidiAuto');
+  if (swAuto) swAuto.onclick = () => {
+    if (S.midiAuto && S.midiAuto.on) {
+      MidiAuto.stop();
+      saveState(); syncMidiAutoUI();
+      toast('MIDI 自动化已关闭');
+      return;
+    }
+    MidiAuto.start().then(name => {
+      saveState(); syncMidiAutoUI();
+      toast('MIDI 自动化 → ' + name);
+    }).catch(e => toast((e && e.message) || 'MIDI 打不开'));
+  };
+
+  const selPort = $('#midiAutoPort');
+  if (selPort) selPort.onchange = () => {
+    if (!S.midiAuto) S.midiAuto = { on: false, port: '', by: {} };
+    S.midiAuto.port = selPort.value || '';
+    saveState();
+    if (S.midiAuto.on) {
+      MidiAuto.start().then(n => { syncMidiAutoUI(); toast('输出端口 → ' + n); })
+        .catch(e => toast((e && e.message) || '端口切换失败'));
+    }
+  };
+
+  const addEvt = () => {
+    const rawT = ($('#meT') && $('#meT').value || '').trim();
+    const t = rawT ? parseTimeStr(rawT) : Clock.nowSong();
+    if (!isFinite(t)) { toast('时间填得不对：可用 12.4 或 01:02:03.40'); return; }
+    const kind = ($('#meKind') && $('#meKind').value) || 'note';
+    const ch = Math.max(1, Math.min(16, parseInt($('#meCh').value, 10) || 1));
+    const a = Math.max(0, Math.min(127, parseInt($('#meA').value, 10) || 0));
+    const b = Math.max(0, Math.min(127, parseInt($('#meB').value, 10) || 0));
+    const list = MidiAuto.list().slice();
+    list.push({ t: Math.max(0, t), kind: kind, ch: ch, a: a, b: b });
+    list.sort((x, y) => x.t - y.t);
+    MidiAuto.setList(list);
+    saveState(); renderMidiEvts();
+    if ($('#meT')) $('#meT').value = '';
+    toast('已加事件 ' + fmtShort(Math.max(0, t)) + ' · ' + evtLabel({ kind: kind, ch: ch, a: a, b: b }));
+  };
+  if ($('#btnEvtAdd')) $('#btnEvtAdd').onclick = addEvt;
+  if ($('#btnEvtFromNow')) $('#btnEvtFromNow').onclick = () => {
+    if ($('#meT')) $('#meT').value = fmtShort(Clock.nowSong());
+  };
+  if ($('#btnEvtClear')) $('#btnEvtClear').onclick = () => {
+    if (!MidiAuto.list().length) { toast('本首没有事件'); return; }
+    MidiAuto.setList([]);
+    saveState(); renderMidiEvts();
+    toast('本首事件已清空');
+  };
+
+  /* 端口热插拔：插上设备后下拉里要立刻能选到。原来的回调（MTC 输出）要接着跑 */
+  const prevPorts = MidiHub.onPorts;
+  MidiHub.onPorts = () => {
+    if (typeof prevPorts === 'function') { try { prevPorts(); } catch (e) { } }
+    syncMidiAutoUI();
+  };
+
+  /* --- 第二歌词轨 --- */
+  const swSub = $('#swSub');
+  if (swSub) swSub.onclick = () => {
+    if (!LINES2.length) { toast('先导入第二轨歌词'); return; }
+    S.sub.on = !S.sub.on;
+    saveState(); syncSubUI(); pushState();
+  };
+
+  const rOff = $('#subOffset');
+  if (rOff) {
+    rOff.oninput = () => {
+      S.sub.offset = Math.max(-3000, Math.min(3000, parseInt(rOff.value, 10) || 0));
+      UI._v2($('#subOffset'), S.sub.offset);
+      UI._t($('#subOffVal'), (S.sub.offset > 0 ? '+' : '') + S.sub.offset + ' ms');
+    };
+    rOff.onchange = () => { saveState(); pushState(); };
+  }
+
+  $$('#subTarget button').forEach(b => b.onclick = () => {
+    S.sub.target = b.dataset.subt || 'both';
+    saveState(); syncSubUI(); pushState();
+  });
+
+  if ($('#btnSubImport')) $('#btnSubImport').onclick = () => $('#subFile').click();
+  if ($('#subFile')) $('#subFile').onchange = ev => {
+    const f = ev.target.files[0];
+    ev.target.value = '';
+    if (!f) return;
+    const read = new FileReader();
+    read.onload = () => {
+      /* parseLyric 会顺手把 [ti:] / ⌚ 库标题写进 META，第二轨不该改主标题 */
+      const bakT = META.title, bakA = META.artist;
+      const rows = parseLyric(String(read.result));
+      META.title = bakT; META.artist = bakA;
+      if (!rows.length) { toast('这份文件里没解析出歌词'); return; }
+      LINES2 = rows;
+      S.sub.title = f.name.replace(/\.[^.]+$/, '');
+      S.sub.on = true;
+      saveState(); syncSubUI(); pushState();
+      toast('第二轨已载入 ' + rows.length + ' 行');
+    };
+    read.readAsText(f, 'utf-8');
+  };
+  if ($('#btnSubClear')) $('#btnSubClear').onclick = () => {
+    LINES2 = [];
+    S.sub.on = false; S.sub.title = '';
+    saveState(); syncSubUI(); pushState();
+    toast('第二轨已清空');
+  };
 }
 
 function SOCK_UI() {

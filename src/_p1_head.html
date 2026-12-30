@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LiveLyric v1.5.2 · 实时歌词同步系统</title>
+<title>LiveLyric v1.6.0 · 实时歌词同步系统</title>
 <style>
 :root{
   --bg:#0A1014; --bg2:#0D1418; --panel:#111A1E; --panel2:#172126;
@@ -171,28 +171,34 @@ input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;hei
   animation:learnPulse 1.2s ease-in-out infinite}
 @keyframes learnPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,92,108,.22)}50%{box-shadow:0 0 0 4px rgba(255,92,108,.10)}}
 
-/* ---- 舞台屏（v1.5.1 / v1.5.2 加逐字）----
+/* ---- 舞台屏（v1.5.1 / v1.5.2 加逐字 / v1.6.0 加竖排与双语）
    第三窗口：乐手 / 主唱看的监视屏。只要歌词，别的都去掉。
-   五种排版靠 #stageView 上的 sv-a/b/c/d/k 切换，共用一套排版变量，
-   不复制五份规则。 */
+   排版靠 #stageView 上的 sv-a/b/c/d/k/v/e 切换，共用一套排版变量，不复制多份规则。 */
 #stageView{position:fixed;inset:0;z-index:9999;display:none;color:#EAF2F6;
+  /* --svu：按 16:9 折算的字号单位；--svk：控制台倍率（0.7–1.5），由脚本写 */
+  --svu:min(1vw,1.78vh);--svk:1;
   background:radial-gradient(120% 100% at 50% -10%,#0A1114 0%,#050708 52%,#000 100%)}
+/* 竖装屏（4K 竖屏 / 副屏竖放）：按高度算，否则 1vw 太小、字瘦成一条 */
+@media (orientation:portrait){#stageView{--svu:1.15vh}}
 body.is-stage #stageView{display:block}
 body.is-stage .app,body.is-stage .out,body.is-stage #toast{display:none}
 body.is-stage{background:#000}
 
-/* 当前行：舞台上一眼看清的字，不做字距游戏，也不描边 */
-.sv-cur{font-size:5.4vw;font-weight:800;line-height:1.18;letter-spacing:.004em;
+/* 当前行：舞台上一眼看清的字，不做字距游戏，也不描边。
+   字号基准 --svu = 按 16:9 折算的「一个单位」：横屏取 min(1vw,1.78vh)，超宽屏（21:9）
+   不会因为 vw 大而把字撑爆；竖屏（1080×1920、4K 竖装）改用高度换算，字不再缩成一条。
+   --svk 是控制台给的倍率（0.7–1.5），4K 远看或小监视器近看各取所需。 */
+.sv-cur{font-size:calc(var(--svu) * 5.4 * var(--svk));font-weight:800;line-height:1.18;letter-spacing:.004em;
   color:#FFF;white-space:pre-wrap;overflow-wrap:anywhere;text-wrap:balance}
 .sv-cur.dim{color:#4A525E}
-.sv-next{min-height:2.6vw}
-.sv-next .txt{display:block;font-size:1.9vw;font-weight:500;line-height:1.4;
+.sv-next{min-height:calc(var(--svu) * 2.6)}
+.sv-next .txt{display:block;font-size:calc(var(--svu) * 1.9 * var(--svk));font-weight:500;line-height:1.4;
   color:#8B96A3;white-space:pre-wrap;overflow-wrap:anywhere;text-wrap:balance}
 
 /* 剩余时间：只给数字，单位贴在数字尾巴上，不另占一格 */
 .sv-left{position:absolute;right:3.4vw;bottom:2.8vh;display:flex;align-items:baseline;
   font-family:var(--mono);line-height:1}
-.sv-left b{font-size:2.4vw;font-weight:500;font-variant-numeric:tabular-nums;color:#3BE3C6}
+.sv-left b{font-size:calc(var(--svu) * 2.4 * var(--svk));font-weight:500;font-variant-numeric:tabular-nums;color:#3BE3C6}
 .sv-left b::after{content:'s';font-size:.42em;margin-left:.18em;color:#4E5A66}
 .sv-left b.warn{color:#FFB020}
 .sv-left.off{display:none}
@@ -203,36 +209,94 @@ body.is-stage{background:#000}
 /* B 提词：左对齐、压在上三分之一，唱的人视线不用上下找；读数也跟到右上 */
 .sv-b .sv-main{height:100%;display:flex;flex-direction:column;justify-content:flex-start;
   align-items:flex-start;text-align:left;gap:3vh;padding:17vh 12vw 0 7vw}
-.sv-b .sv-cur{font-size:6.2vw}
+.sv-b .sv-cur{font-size:calc(var(--svu) * 6.2 * var(--svk))}
 .sv-b .sv-left{top:7.5vh;bottom:auto}
 /* C 上下：当前行居中，下一行贴底，中间留出看得见的距离 */
 .sv-c .sv-main{height:100%;display:flex;flex-direction:column;justify-content:center;
   align-items:center;text-align:center;padding:0 9vw 16vh}
-.sv-c .sv-cur{font-size:5vw}
+.sv-c .sv-cur{font-size:calc(var(--svu) * 5 * var(--svk))}
 .sv-c .sv-next{position:absolute;left:0;right:0;bottom:9vh;text-align:center;padding:0 14vw}
-.sv-c .sv-next .txt{font-size:2vw}
+.sv-c .sv-next .txt{font-size:calc(var(--svu) * 2 * var(--svk))}
 /* D 单行：只留当前行，字放到最大 */
 .sv-d .sv-main{height:100%;display:flex;justify-content:center;align-items:center;
   text-align:center;padding:0 7vw 6vh}
-.sv-d .sv-cur{font-size:6.8vw}
+.sv-d .sv-cur{font-size:calc(var(--svu) * 6.8 * var(--svk))}
 .sv-d .sv-next{display:none}
 /* K 逐字：像 KTV，唱到哪亮到哪。字内从左向右填，--p 由脚本按时间推 */
 .sv-k .sv-main{height:100%;display:flex;flex-direction:column;justify-content:center;
   align-items:center;text-align:center;gap:3.4vh;padding:0 7vw 8vh}
-.sv-k .sv-cur{font-size:5.6vw;font-weight:900;line-height:1.3;letter-spacing:.01em}
-.sv-k .sv-cur .kch{display:inline-block;white-space:pre;
+.sv-k .sv-cur{font-size:calc(var(--svu) * 5.6 * var(--svk));font-weight:900;line-height:1.3;letter-spacing:.01em}
+/* 逐字单元：a/b/c/d 版式打开「逐字点亮」时也用这一套，所以规则不能挂在 .sv-k 下 */
+.sv-cur .kch{display:inline-block;white-space:pre;
   background:linear-gradient(90deg,#FFF var(--p),rgba(255,255,255,.32) var(--p));
   -webkit-background-clip:text;background-clip:text;color:transparent}
 .sv-k .sv-cur.dim{color:#4A525E}
-.sv-k .sv-next .txt{font-size:1.8vw}
+.sv-k .sv-next .txt{font-size:calc(var(--svu) * 1.8 * var(--svk))}
+/* V 竖排：当前行竖排成列（自上而下、列从右往左），只留当前行；戏曲 / 国风 / 侧屏用 */
+.sv-v .sv-main{height:100%;display:flex;flex-direction:row;justify-content:center;align-items:center;
+  padding:6vh 7vw}
+.sv-v .sv-cur{writing-mode:vertical-rl;text-orientation:upright;
+  font-size:calc(var(--svu) * 4.8 * var(--svk));line-height:1.3;
+  letter-spacing:.14em;max-height:86vh;overflow:hidden}
+.sv-v .sv-next{display:none}
+/* E 双语：当前行 + 第二轨（翻译 / 和声）紧贴在正中成一组，不再把第二轨丢到左下角 */
+body.is-stage #stageView.sv-e{display:flex;flex-direction:column;align-items:center;justify-content:center}
+.sv-e .sv-main{height:auto;display:flex;flex-direction:column;align-items:center;text-align:center;
+  gap:1.6vh;padding:0 8vw}
+.sv-e .sv-cur{font-size:calc(var(--svu) * 5.4 * var(--svk))}
+.sv-e .sv-next{display:none}
+.sv-e .sv-sub{position:static;display:none;max-width:84vw;text-align:center;
+  font-size:calc(var(--svu) * 2.6 * var(--svk));line-height:1.3;
+  color:#B4C0CC;letter-spacing:.02em}
+.sv-e .sv-sub.on{display:block}
+.sv-e .sv-left{right:3.4vw;bottom:2.8vh}
 
 .sv-hint{position:fixed;left:50%;bottom:2.4vh;transform:translateX(-50%);font-family:var(--mono);
   font-size:11px;letter-spacing:.06em;color:#8C97A4;background:rgba(0,0,0,.6);
   border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:7px 14px;
   opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap;z-index:5}
 .sv-hint.on{opacity:1}
+
+/* ---- 第二歌词轨（v1.6.0）----
+   双语 / 和声 / 提示语单独一轨：比主歌词小一号、亮度低一档，
+   位置避开剩余时间（右下）与当前行，不与主歌词抢视觉重心。 */
+.subtrk{position:absolute;left:0;right:0;bottom:8%;padding:0 8%;text-align:center;
+  font-size:calc(var(--fs,52px) * .5);line-height:1.34;font-weight:500;
+  color:rgba(255,255,255,.68);text-shadow:0 2px 14px rgba(0,0,0,.65);
+  opacity:0;transition:opacity .22s;pointer-events:none;white-space:pre-wrap;
+  overflow-wrap:anywhere;text-wrap:balance}
+.subtrk.on{opacity:1}
+/* 舞台屏的第二轨：压左下，避开右下剩余秒数；字比当前行小一档 */
+.sv-sub{position:absolute;left:3.4vw;bottom:2.6vh;max-width:56vw;display:none;
+  font-size:1.5vw;font-weight:500;line-height:1.32;color:#7E8896;
+  white-space:pre-wrap;overflow-wrap:anywhere}
+.sv-sub.on{display:block}
+.sv-b .sv-sub{left:7vw;bottom:3vh}
+
+/* ---- 监视墙（v1.6.0）----
+   输出层与舞台屏每秒回报一次心跳：跑了多久、停在第几行、有没有掉全屏。
+   画面卡住或窗口被关，这一行会自己变灰 —— 比肉眼盯副屏可靠。 */
+.monwall{display:flex;flex-direction:column;gap:6px}
+.monrow{display:grid;grid-template-columns:7px minmax(0,1fr) auto;gap:9px;align-items:center;
+  padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--field)}
+.monrow .dot{width:7px;height:7px;border-radius:50%;background:#39424E;transition:.2s}
+.monrow.live .dot{background:var(--acc);box-shadow:0 0 8px rgba(59,227,198,.55)}
+.monrow.stale .dot{background:var(--warn)}
+.monrow.stale{opacity:.72}
+.monrow .mid{min-width:0}
+.monrow .nm{font-size:9px;letter-spacing:.14em;color:var(--mute);text-transform:uppercase}
+.monrow .ln{font-size:11px;color:var(--text);overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;margin-top:2px}
+.monrow .rt{font-family:var(--mono);font-size:10px;color:var(--mute);text-align:right;line-height:1.5}
+.monrow .rt b{display:block;font-weight:500;color:var(--dim);font-variant-numeric:tabular-nums}
+.monrow .fs{color:var(--acc)}
+.monrow .fs.off{color:var(--mute)}
 @media (max-width:900px){
-  .sv-cur{font-size:8vw}.sv-b .sv-cur{font-size:8.6vw}.sv-d .sv-cur{font-size:9vw}
-  .sv-k .sv-cur{font-size:8.4vw}
-  .sv-next .txt{font-size:3.4vw}.sv-left b{font-size:4vw}
+  .sv-cur{font-size:calc(var(--svu) * 8 * var(--svk))}
+  .sv-b .sv-cur{font-size:calc(var(--svu) * 8.6 * var(--svk))}
+  .sv-d .sv-cur{font-size:calc(var(--svu) * 9 * var(--svk))}
+  .sv-k .sv-cur{font-size:calc(var(--svu) * 8.4 * var(--svk))}
+  .sv-next .txt{font-size:calc(var(--svu) * 3.4 * var(--svk))}
+  .sv-left b{font-size:calc(var(--svu) * 4 * var(--svk))}
+  .sv-sub{font-size:calc(var(--svu) * 3 * var(--svk));max-width:70vw}
 }

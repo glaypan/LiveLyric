@@ -247,8 +247,10 @@ const UI = {
   },
 
   payload() {
+    /* 不带 lines：歌词单走 'lines' 消息。state 里塞一份 lines 每次都是新数组，
+       输出层按引用判断「换歌」会误触发整屏淡入（改任何参数投屏就闪一下） */
     return {
-      S: S, lines: LINES, meta: META,
+      S: S, lines2: LINES2, meta: META,
       song: Clock.nowSong(), tc: Clock.nowTc(), running: Clock.running
     };
   },
@@ -280,7 +282,7 @@ const UI = {
         const v = prompt('输入新时间（秒 或 mm:ss.xx）', l.t.toFixed(2));
         if (v == null) return;
         const nv = parseTimeStr(v);
-        if (isFinite(nv)) { LINES[i].t = nv; LINES = sortLines(LINES); saveState(); this.renderList(); Bus.send('lines', { lines: LINES, meta: META }); }
+        if (isFinite(nv)) { LINES[i].t = nv; LINES = sortLines(LINES); saveState(); this.renderList(); Bus.send('lines', { lines: LINES, lines2: LINES2, meta: META }); }
       });
       frag.appendChild(row);
     }
@@ -330,6 +332,7 @@ const UI = {
       const led = $('#ledIn');
       if (led) this._a(led, 'class', 'led' + (Clock.locked || S.src === 'internal' ? ' live' : (Clock.running ? ' warn' : '')));
       this.highlight(now);
+      MidiAuto.tick(now, Clock.running);
       this.sync();
       /* MIDI 收发计数：这两个读数只在真用 MIDI 时才动，写前比对省掉每帧重排 */
       if (Mtc.frames) this._t($('#midiFrames'), Mtc.frames + '');
@@ -580,7 +583,7 @@ const Cast = {
     };
     setTimeout(place, 80);
     setTimeout(place, 700);
-    const push = () => { Bus.send('state', UI.payload()); Bus.send('lines', { lines: LINES, meta: META }); };
+    const push = () => { Bus.send('state', UI.payload()); Bus.send('lines', { lines: LINES, lines2: LINES2, meta: META }); };
     [0, 300, 1000, 2500].forEach(d => setTimeout(push, d));
     this.monitor();
     return w;
@@ -610,7 +613,7 @@ const Cast = {
     };
     setTimeout(place, 80);
     setTimeout(place, 700);
-    const push = () => { Bus.send('state', UI.payload()); Bus.send('lines', { lines: LINES, meta: META }); };
+    const push = () => { Bus.send('state', UI.payload()); Bus.send('lines', { lines: LINES, lines2: LINES2, meta: META }); };
     [0, 300, 1000].forEach(d => setTimeout(push, d));
     return w;
   },
@@ -623,6 +626,120 @@ const Cast = {
         ConsoleApp.setOffline();
       }
     }, 2000);
+  }
+};
+
+/* =====================================================================
+   屏幕热插拔 / DPI 变化（v1.6.0）
+   支持 getScreenDetails 的浏览器有 screenschange 事件，直接挂；
+   不支持的退化成 2 秒一次的指纹比对（副屏插拔、改分辨率、跨屏拖动改 DPI 都能抓到）。
+   变化后重画副屏下拉并广播 state，让输出/舞台窗口按新尺寸重算字号。
+   ===================================================================== */
+const ScreenWatch = {
+  sig: '',
+  timer: 0,
+  hooked: false,
+  init() {
+    this.sig = this.fingerprint();
+    this.hook();
+    if (!this.timer) {
+      this.timer = setInterval(() => {
+        const s = this.fingerprint();
+        if (s !== this.sig) { this.sig = s; this.onChange('poll'); }
+      }, 2000);
+    }
+  },
+  /* getScreenDetails 可能是启动后才授权的，所以拿到 details 时再挂一次 */
+  hook() {
+    const d = Cast.details;
+    if (!d || this.hooked || typeof d.addEventListener !== 'function') return;
+    try {
+      d.addEventListener('screenschange', () => this.onChange('event'));
+      this.hooked = true;
+    } catch (e) { }
+  },
+  fingerprint() {
+    const scr = Cast.screens().map(s => [s.label || '', Math.round(s.width), Math.round(s.height), s.availLeft, s.availTop].join(':')).join('|');
+    const w = window.screen || {};
+    return [scr, w.width, w.height, w.availWidth, w.availHeight, window.devicePixelRatio || 1].join('|');
+  },
+  onChange(why) {
+    this.sig = this.fingerprint();
+    this.hook();
+    if ('getScreenDetails' in window) {
+      window.getScreenDetails().then(d => { Cast.details = d; this.hook(); Cast.renderSelect(); Cast.syncUI(); }).catch(() => { });
+    } else if (Cast.renderSelect) { Cast.renderSelect(); Cast.syncUI(); }
+    Bus.send('state', UI.payload());
+    toast('屏幕变化（' + (why === 'event' ? '系统通知' : '指纹比对') + '）：已重枚举副屏，舞台字号按新比例重算');
+  }
+};
+
+/* =====================================================================
+   跨 origin 迁移提示（v1.6.0）
+   localStorage 按 origin 隔离：端口 17321 → 17331、或者换了机器，存档就“看不见”了。
+   存档时顺手把同一份 JSON 镜像给本地服务（/api/mirror，落系统临时目录），
+   新 origin 启动、自己又没有存档时，在「工程」里给一句提示 + 一键导入。
+   桌面壳每次都是同一个 origin（127.0.0.1:17321 起），这里主要救浏览器里换端口的现场。
+   ===================================================================== */
+const Migrate = {
+  mirror: null,
+  _t: 0,
+  push() {
+    if (!/^https?:$/.test(location.protocol)) return;
+    clearTimeout(this._t);
+    this._t = setTimeout(() => {
+      fetch('/api/mirror', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ origin: location.origin, state: { S, LINES, LINES2, META, savedAt: Date.now() } }),
+        signal: AbortSignal.timeout(6000)
+      }).catch(() => { });
+    }, 2500);
+  },
+  async check() {
+    if (!/^https?:$/.test(location.protocol)) return;
+    try { if (localStorage.getItem(LS_STATE)) return; } catch (e) { return; }
+    let j = null;
+    try {
+      const r = await fetch('/api/mirror', { cache: 'no-store', signal: AbortSignal.timeout(4000) });
+      j = await r.json();
+    } catch (e) { return; }
+    if (!j || !j.ok || !j.state || !j.meta) return;
+    if (j.meta.origin === location.origin) return;
+    this.mirror = j;
+    const box = $('#migBox');
+    if (!box || !$('#migInfo')) return;
+    $('#migInfo').textContent = '本机上一份存档来自 ' + (j.meta.origin || '另一地址') +
+      '（' + new Date(j.meta.savedAt).toLocaleString() + ' · ' + (j.meta.lines || 0) + ' 行' +
+      (j.meta.title ? ' · ' + j.meta.title : '') + '），当前地址没有存档。';
+    box.style.display = 'block';
+  },
+  apply() {
+    const j = this.mirror;
+    if (!j || !j.state) return;
+    const st = j.state;
+    if (st.S) {
+      S = Object.assign({}, DEF_STATE, st.S);
+      /* 老存档里可能缺后加的嵌套块，逐块补齐，避免 S.stage.scale 之类取到 undefined */
+      ['cast', 'stage', 'mtcOut', 'midiAuto', 'sub'].forEach(k => {
+        S[k] = Object.assign({}, DEF_STATE[k] || {}, S[k] || {});
+      });
+    }
+    LINES = Array.isArray(st.LINES) ? st.LINES : [];
+    LINES2 = Array.isArray(st.LINES2) ? st.LINES2 : [];
+    if (st.META) META = Object.assign({ title: '', artist: '', source: '' }, st.META);
+    _slotCache = null; _cueRows = null;
+    Clock.songIdx = 0;
+    applyTheme();
+    saveState();
+    try { Cast.init(); } catch (e) { }
+    syncSubUI(); syncMidiAutoUI();
+    UI.sync(); UI.renderList();
+    Bus.send('state', UI.payload());
+    Bus.send('lines', { lines: LINES, lines2: LINES2, meta: META });
+    const box = $('#migBox');
+    if (box) box.style.display = 'none';
+    toast('已导入上一份存档：' + LINES.length + ' 行');
   }
 };
 
@@ -640,6 +757,14 @@ const ConsoleApp = {
     Clock.songIdx = S.songIdx || 0;
     applyTheme();
     Cast.init();
+    ScreenWatch.init();
+    window.LyricMirror = Migrate;
+    Migrate.check();
+    bindV160();
+    syncSubUI();
+    syncMidiAutoUI();
+    /* 心跳超时是按「多久没来」判的：每秒自己重算一次，不能等新心跳才刷新 */
+    setInterval(() => Mon.refresh(true), 1000);
     /* 系统深浅色变化时，只有「自动」才需要重算 */
     try {
       window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
@@ -653,6 +778,7 @@ const ConsoleApp = {
     Bus.listen(msg => {
       if (msg.type === 'hello' && msg.from === 'output') this.onOutputConnected();
       else if (msg.type === 'hello' && msg.from === 'stage') this.onStageConnected();
+      else if (msg.type === 'hb') { Mon.seen(msg); Mon.refresh(); }
       /* 输出层进全屏失败会回报：控制台给出可执行的手势指引，而不是静默 */
       else if (msg.type === 'fs' && msg.ok === 0) {
         toast('浏览器拒绝脚本全屏，已改为窗口铺满；真全屏请在输出窗口按 ⌃⌘F（macOS）/ F11');
@@ -797,7 +923,11 @@ const ConsoleApp = {
     _cueRows = null;
     saveState();
     UI.renderList(); UI.sync();
-    Bus.send('lines', { lines: LINES, meta: META });
+    Bus.send('lines', { lines: LINES, lines2: LINES2, meta: META });
+    /* 事件表是按曲目存的：切歌要换表，游标也要归零，否则会拿上一首的位置去比 */
+    MidiAuto.lastSong = '';
+    MidiAuto.lastT = null;
+    renderMidiEvts();
     toast('切歌 · ' + (e.title || ''));
   },
 
@@ -823,21 +953,31 @@ const ConsoleApp = {
     $('#audioFile').onchange = ev => {
       const f = ev.target.files[0]; if (!f) return;
       if (!Clock.audio) { Clock.audio = new Audio(); Clock.audio.preload = 'auto'; }
-      if (Clock.audio.src && Clock.audio.src.startsWith('blob:')) URL.revokeObjectURL(Clock.audio.src);
+      const el = Clock.audio;
+      const prevUrl = el.src && el.src.startsWith('blob:') ? el.src : '';
+      /* 换音频先停车：旧源被换掉后元素是暂停态，Clock.running 若还挂着 true，
+         控制台显示「运行」而时间停在 0 不动（旧实现就是这个状态） */
+      try { el.pause(); } catch (e) { }
+      Clock.running = false;
       /* 换音频要同时清掉无音频时留下的 wall 时钟，否则两条时间源会打架 */
       Clock.useWall = false;
       Clock.wallOffset = 0;
       Clock.wallStart = Date.now();
-      Clock.audio.src = URL.createObjectURL(f);
-      try { Clock.audio.currentTime = 0; } catch (e) { }
+      /* currentTime=0 必须等元数据就绪再设：刚换 src 时 readyState=HAVE_NOTHING，设了会被忽略 */
+      el.onloadedmetadata = () => { try { el.currentTime = 0; } catch (e) { } };
+      const url = URL.createObjectURL(f);
+      el.src = url;
+      /* 旧 blob 等新源生效后再回收（立刻 revoke 会打断正在读的旧句柄） */
+      if (prevUrl && prevUrl !== url) setTimeout(() => { try { URL.revokeObjectURL(prevUrl); } catch (e) { } }, 2000);
       $('#audioName').textContent = f.name.slice(0, 18);
       /* 载入了音频但时间码源还挂在 LTC / WS 上时，歌词根本不会跟音频走 */
       if (S.src !== 'internal') {
         const nm = { ltc: 'LTC', mtc: 'MTC', ws: '网络' }[S.src] || S.src;
         toast('音频已载入，但时间码源仍是「' + nm + '」；切到「内部」才由音频驱动');
       } else {
-        toast('音频已载入');
+        toast('音频已载入，按 GO 开始');
       }
+      UI.sync();
     };
     $('#btnDemo').onclick = () => this.loadSample(false);
 
@@ -964,7 +1104,8 @@ const ConsoleApp = {
       }
       const cur = rawSong();
       const delta = LINES[idx].t - cur;
-      S.offset += delta * 1000;
+      /* 与滑杆同一个上限，跑飞的外部时间码不能把偏移一次推爆 */
+      S.offset = clampOffset(S.offset + delta * 1000);
       saveState(); UI.sync(); Bus.send('state', UI.payload());
       toast('已对齐第 ' + (idx + 1) + ' 行');
     };
@@ -1023,7 +1164,7 @@ const ConsoleApp = {
       _cueRows = null;
       saveState();
       UI.renderList(); UI.sync();
-      Bus.send('lines', { lines: LINES, meta: META });
+      Bus.send('lines', { lines: LINES, lines2: LINES2, meta: META });
       toast('第 ' + (idx + 1) + ' 行 → ' + secToTc(tc, S.fps));
       if (S.tcMode !== 'cue') {
         S.tcMode = 'cue';
@@ -1069,7 +1210,7 @@ const ConsoleApp = {
       delete st.api;
       const proj = {
         app: 'livelyric', ver: APP_VER, at: new Date().toISOString(),
-        state: st, lines: LINES, meta: META
+        state: st, lines: LINES, lines2: LINES2, meta: META
       };
       const blob = new Blob([JSON.stringify(proj, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -1129,17 +1270,87 @@ const ConsoleApp = {
           })));
         }
         if (j.meta) META = Object.assign({ title: '', artist: '', source: '' }, j.meta);
+        LINES2 = Array.isArray(j.lines2) ? sortLines(j.lines2.map(l => ({
+          t: +l.t || 0, text: String(l.text == null ? '' : l.text), dur: +l.dur || 0, words: l.words || null
+        }))) : [];
         _slotCache = null; _cueRows = null;
         Clock.songIdx = 0;
-        saveState(); UI.sync(); UI.renderList(); this.renderSetlist();
+        saveState(); UI.sync(); UI.renderList(); this.renderSetlist(); syncSubUI(); syncMidiAutoUI();
         Bus.send('state', UI.payload());
-        Bus.send('lines', { lines: LINES, meta: META });
+        Bus.send('lines', { lines: LINES, lines2: LINES2, meta: META });
         toast('工程已导入：' + LINES.length + ' 行 · 歌单 ' + (S.setlist || []).length + ' 首');
       };
       r.readAsText(f, 'utf-8');
     };
 
-    /* --- CSV 导入 / SRT 导出（v1.5.0）--- */
+    /* --- CSV 导入 / SRT 导出（v1.5.0；列映射 v1.6.0）--- */
+    let _csvRaw = '', _csvName = '';
+    const csvSample = (det) => {
+      const rows = String(_csvRaw).replace(/\r\n?/g, '\n').split('\n').filter(r => r.trim());
+      return csvSplit(rows[det.header ? 1 : 0] || '');
+    };
+    const csvColText = (cells, i) => {
+      if (i < 0) return '不指定';
+      const s = String(cells[i] == null ? '' : cells[i]).trim();
+      return '第 ' + (i + 1) + ' 列' + (s ? ' · ' + s.slice(0, 10) : '');
+    };
+    const csvReadMap = () => ({
+      t: parseInt($('#csvColT').value, 10),
+      e: parseInt($('#csvColE').value, 10),
+      x: parseInt($('#csvColX').value, 10)
+    });
+    const csvPreview = () => {
+      const rows = parseCSV(_csvRaw, csvReadMap());
+      const box = $('#csvMapPreview');
+      if (box) {
+        box.textContent = rows.length
+          ? rows.slice(0, 3).map(l => secToTc(l.t, S.fps) + '  ' + l.text + (l.dur ? '  (' + l.dur.toFixed(2) + 's)' : '')).join('\n') +
+            '\n共 ' + rows.length + ' 行'
+          : '按当前映射解析出 0 行';
+      }
+      return rows;
+    };
+    const showCsvMap = (det) => {
+      const cells = csvSample(det);
+      const cols = Math.max(det.cols, cells.length);
+      const pairs = [['#csvColT', det.map.t], ['#csvColE', det.map.e], ['#csvColX', det.map.x]];
+      for (const [sel, cur] of pairs) {
+        const el = $(sel);
+        if (!el) continue;
+        el.innerHTML = '';
+        const none = document.createElement('option');
+        none.value = '-1'; none.textContent = '不指定';
+        el.appendChild(none);
+        for (let i = 0; i < cols; i++) {
+          const o = document.createElement('option');
+          o.value = String(i); o.textContent = csvColText(cells, i);
+          el.appendChild(o);
+        }
+        el.value = String(cur == null ? -1 : cur);
+      }
+      const head = $('#csvMapHead');
+      if (head) {
+        /* 表头里是用户文件的内容，只走 textContent，不拼 HTML */
+        head.textContent = '识别到 ' + cols + ' 列' + (det.header ? '（首行是表头）' : '（无表头）') + '，确认列映射后再导入';
+      }
+      const box = $('#csvMap');
+      if (box) box.classList.add('on');
+      csvPreview();
+    };
+    const applyCsv = (rows, name) => {
+      LINES = rows;
+      META = {
+        title: String(name || '').replace(/\.(csv|tsv|txt)$/i, '') || META.title,
+        artist: META.artist || '',
+        source: 'CSV · ' + name
+      };
+      _slotCache = null; _cueRows = null;
+      saveState();
+      UI.renderList(); UI.sync();
+      Bus.send('lines', { lines: LINES, lines2: LINES2, meta: META });
+      Bus.send('state', UI.payload());
+      toast('CSV 已载入 ' + LINES.length + ' 行');
+    };
     $('#btnCsv').onclick = () => $('#csvFile').click();
     $('#csvFile').onchange = ev => {
       const f = ev.target.files[0];
@@ -1147,22 +1358,32 @@ const ConsoleApp = {
       if (!f) return;
       const r = new FileReader();
       r.onload = () => {
-        const rows = parseCSV(String(r.result));
-        if (!rows.length) return toast('CSV 里没找到「起点,歌词」这样的行');
-        LINES = rows;
-        META = {
-          title: f.name.replace(/\.(csv|tsv|txt)$/i, '') || META.title,
-          artist: META.artist || '',
-          source: 'CSV · ' + f.name
-        };
-        _slotCache = null; _cueRows = null;
-        saveState();
-        UI.renderList(); UI.sync();
-        Bus.send('lines', { lines: LINES, meta: META });
-        Bus.send('state', UI.payload());
-        toast('CSV 已载入 ' + LINES.length + ' 行');
+        _csvRaw = String(r.result);
+        _csvName = f.name;
+        const det = detectCsvMap(_csvRaw);
+        const auto = parseCSV(_csvRaw);
+        /* 常规形态（无表头、起点就在第 1 列、能解析出行）直接进，不打扰现场；
+           列序不同 / 带表头就摊开映射表，免得「歌词,起点」这种表导 0 行还找不到原因 */
+        if (!det.header && det.map.t === 0 && auto.length) return applyCsv(auto, f.name);
+        if (!auto.length && det.map.t < 0) toast('没识别出时间列，已打开列映射');
+        showCsvMap(det);
       };
       r.readAsText(f, 'utf-8');
+    };
+    if ($('#btnCsvApply')) $('#btnCsvApply').onclick = () => {
+      const rows = csvPreview();
+      if (!rows.length) return toast('按当前映射解析出 0 行，检查「起点列」是否选对');
+      applyCsv(rows, _csvName);
+      $('#csvMap').classList.remove('on');
+    };
+    if ($('#btnCsvCancel')) $('#btnCsvCancel').onclick = () => $('#csvMap').classList.remove('on');
+    ['#csvColT', '#csvColE', '#csvColX'].forEach(sel => {
+      if ($(sel)) $(sel).onchange = () => csvPreview();
+    });
+    if ($('#btnMigLoad')) $('#btnMigLoad').onclick = () => Migrate.apply();
+    if ($('#btnMigSkip')) $('#btnMigSkip').onclick = () => {
+      const box = $('#migBox');
+      if (box) box.style.display = 'none';
     };
     $('#btnSrt').onclick = () => {
       const txt = buildSRT(LINES);
@@ -1466,6 +1687,31 @@ const ConsoleApp = {
       const w = Cast.openStage();
       if (w) toast('舞台屏已打开：窗口内按 F 可全屏');
     };
+    /* 逐字点亮叠加（v1.6.0）：a/b/c/d 也逐字，不必切到「逐字」版式 */
+    if ($('#swStageKara')) {
+      $('#swStageKara').classList.toggle('on', S.stage.kara !== false);
+      $('#swStageKara').onclick = () => {
+        S.stage.kara = S.stage.kara === false;
+        $('#swStageKara').classList.toggle('on', S.stage.kara !== false);
+        saveState();
+        Bus.send('state', UI.payload());
+        toast(S.stage.kara !== false ? '逐字点亮已开：居中 / 提词 / 上下 / 单行 也会逐字亮' : '逐字点亮已关：只有「逐字」版式逐字');
+      };
+    }
+    /* 字号倍率（v1.6.0）：4K 远看上调、小监视器近看下调；0.7–1.5，写进 state 让舞台屏自己套 */
+    if ($('#stageScale')) {
+      const sc = Math.max(0.7, Math.min(1.5, Number(S.stage.scale) || 1));
+      S.stage.scale = sc;
+      $('#stageScale').value = String(Math.round(sc * 100));
+      $('#stageScaleVal').textContent = sc.toFixed(2) + '×';
+      $('#stageScale').oninput = () => {
+        const v = Math.max(0.7, Math.min(1.5, Number($('#stageScale').value) / 100));
+        S.stage.scale = v;
+        $('#stageScaleVal').textContent = v.toFixed(2) + '×';
+        Bus.send('state', UI.payload());
+      };
+      $('#stageScale').onchange = () => { saveState(); };
+    }
 
     /* --- output --- */
     $('#btnOutput').onclick = () => { Cast.open(false); };
@@ -1542,7 +1788,7 @@ const ConsoleApp = {
     saveState();
     UI.renderList();
     UI.sync();
-    Bus.send('lines', { lines: LINES, meta: META });
+    Bus.send('lines', { lines: LINES, lines2: LINES2, meta: META });
     Bus.send('state', UI.payload());
     toast('已载入 ' + LINES.length + ' 行');
   },
@@ -1847,6 +2093,347 @@ function renderMidiBinds() {
     row.appendChild(kEl); row.appendChild(aEl); row.appendChild(del);
     box.appendChild(row);
   });
+}
+
+/* =====================================================================
+   MIDI 自动化（v1.6.0）
+   时间轴事件：到点往 MIDI 输出端口发 Note / CC / PC，用来切音色、切效果器、
+   触发灯光或任何收 PC / CC 的设备。事件挂在当前曲目上（songKey），
+   切歌自动换表；只在控制台跑，输出层与舞台屏不碰硬件。
+   ===================================================================== */
+const MidiAuto = {
+  port: null, portName: '', lastT: null, lastSong: '', sent: 0, lastErr: '',
+
+  list() {
+    const by = (S.midiAuto && S.midiAuto.by) || {};
+    return by[songKey()] || [];
+  },
+  setList(arr) {
+    if (!S.midiAuto) S.midiAuto = { on: false, port: '', by: {} };
+    if (!S.midiAuto.by) S.midiAuto.by = {};
+    S.midiAuto.by[songKey()] = arr;
+  },
+
+  async start() {
+    const acc = await MidiHub.ensure();
+    const outs = Array.from(acc.outputs.values());
+    if (!outs.length) throw new Error('未找到 MIDI 输出端口（先建一个，如 loopMIDI / IAC）');
+    const want = S.midiAuto && S.midiAuto.port;
+    const out = (want && outs.find(o => o.id === want || o.name === want)) || outs[0];
+    this.port = out;
+    this.portName = out.name;
+    S.midiAuto.on = true;
+    this.reset();
+    return out.name;
+  },
+  stop() {
+    if (S.midiAuto) S.midiAuto.on = false;
+    this.port = null;
+    this.portName = '';
+  },
+  reset() { this.lastT = null; this.lastSong = songKey(); },
+
+  send(bytes) {
+    if (!this.port) return;
+    try { this.port.send(bytes); this.sent++; }
+    catch (e) { this.lastErr = (e && e.message) || String(e); }
+  },
+
+  fire(e) {
+    const ch = Math.max(0, Math.min(15, (Number(e.ch) || 1) - 1));
+    const a = Math.max(0, Math.min(127, Math.round(Number(e.a) || 0)));
+    const b = Math.max(0, Math.min(127, Math.round(Number(e.b) || 0)));
+    if (e.kind === 'cc') this.send([0xB0 | ch, a, b]);
+    else if (e.kind === 'pc') this.send([0xC0 | ch, a]);
+    else {
+      this.send([0x90 | ch, a, b]);
+      /* 自动松开：只发 on 不发 off，接收端的音色会被按住，现场最难查 */
+      setTimeout(() => this.send([0x80 | ch, a, 0]), 120);
+    }
+  },
+
+  /* 只在 prev → now 之间跨过的事件发一次；一次跳太远（对齐、拖时间码、切歌）
+     整段跳过，否则按一下「下一行」会把中间几十条事件一口气喷给设备 */
+  tick(now, running) {
+    if (!S.midiAuto || !S.midiAuto.on) { this.lastT = null; return; }
+    if (this.lastSong !== songKey()) this.reset();
+    const prev = this.lastT;
+    this.lastT = now;
+    if (!running || prev === null) return;
+    const d = now - prev;
+    if (d < 0 || d > 1.5) return;
+    const arr = this.list();
+    for (let i = 0; i < arr.length; i++) {
+      const e = arr[i];
+      if (e.t > prev && e.t <= now) this.fire(e);
+    }
+  }
+};
+
+function evtLabel(e) {
+  const body = e.kind === 'cc' ? 'CC' + e.a + '=' + e.b
+    : (e.kind === 'pc' ? 'PC ' + e.a : 'Note ' + e.a + '·' + e.b);
+  return 'CH' + (e.ch || 1) + '  ' + body;
+}
+
+function renderMidiEvts() {
+  const box = $('#midiEvtList');
+  if (!box) return;
+  const arr = MidiAuto.list().slice().sort((a, b) => a.t - b.t);
+  const tag = $('#midiAutoTag');
+  if (tag) {
+    const on = !!(S.midiAuto && S.midiAuto.on);
+    tag.textContent = on ? ('ON · ' + arr.length) : (arr.length ? arr.length + ' 条' : 'OFF');
+    tag.className = 'tag' + (on ? ' ok' : '');
+  }
+  if (!arr.length) {
+    box.innerHTML = '<div style="padding:10px 0;font-size:11px;color:var(--mute);text-align:center">本首还没有事件</div>';
+    return;
+  }
+  box.innerHTML = '';
+  arr.forEach(e => {
+    const row = document.createElement('div');
+    row.className = 'mibind';
+    const kEl = document.createElement('span');
+    kEl.className = 'k';
+    kEl.textContent = fmtShort(e.t);
+    const aEl = document.createElement('span');
+    aEl.className = 'a';
+    aEl.textContent = evtLabel(e);
+    const del = document.createElement('button');
+    del.textContent = '×';
+    del.title = '删除这条事件';
+    del.onclick = () => {
+      const list = MidiAuto.list().filter(x => x !== e);
+      MidiAuto.setList(list);
+      saveState();
+      renderMidiEvts();
+    };
+    row.appendChild(kEl); row.appendChild(aEl); row.appendChild(del);
+    row.title = '点击把时间码定位到这条事件';
+    row.onclick = ev => {
+      if (ev.target === del) return;
+      Transport.seekSong(e.t);
+    };
+    box.appendChild(row);
+  });
+}
+
+function syncMidiAutoUI() {
+  const sw = $('#swMidiAuto');
+  const on = !!(S.midiAuto && S.midiAuto.on);
+  if (sw && sw.classList.contains('on') !== on) sw.classList.toggle('on', on);
+  const sel = $('#midiAutoPort');
+  if (sel) {
+    const outs = (MidiHub && MidiHub.outs) || [];
+    const cur = (S.midiAuto && S.midiAuto.port) || '';
+    const sig = outs.map(o => o.id + ':' + o.name).join('|') + '#' + cur;
+    if (sel.dataset.sig !== sig) {
+      sel.dataset.sig = sig;
+      sel.innerHTML = '';
+      const add = (v, t) => {
+        const o = document.createElement('option');
+        o.value = v; o.textContent = t;
+        sel.appendChild(o);
+      };
+      add('', outs.length ? '默认输出端口' : '未发现 MIDI 输出');
+      outs.forEach(o => add(o.id, o.name || o.id));
+      const hit = outs.find(o => o.id === cur || o.name === cur);
+      sel.value = hit ? hit.id : '';
+    }
+  }
+  renderMidiEvts();
+}
+
+/* 第二轨 UI：开关 / 偏移 / 上哪块屏 / 导入 */
+function syncSubUI() {
+  const sub = S.sub || {};
+  const sw = $('#swSub');
+  if (sw && sw.classList.contains('on') !== !!sub.on) sw.classList.toggle('on', !!sub.on);
+  const tag = $('#subTag');
+  if (tag) {
+    tag.textContent = sub.on ? ('ON · ' + LINES2.length + ' 行') : (LINES2.length ? LINES2.length + ' 行' : 'OFF');
+    tag.className = 'tag' + (sub.on ? ' ok' : '');
+  }
+  UI._v2($('#subOffset'), Number(sub.offset) || 0);
+  UI._t($('#subOffVal'), (sub.offset > 0 ? '+' : '') + (Number(sub.offset) || 0) + ' ms');
+  $$('#subTarget button').forEach(b => {
+    const want = b.dataset.subt === (sub.target || 'both');
+    if (b.classList.contains('on') !== want) b.classList.toggle('on', want);
+  });
+  const h = $('#subHint');
+  if (h && LINES2.length) {
+    const txt = '已载入 ' + LINES2.length + ' 行' + (sub.title ? ' · ' + sub.title : '');
+    if (h.dataset.txt !== txt) { h.dataset.txt = txt; h.textContent = txt; }
+  }
+}
+
+/* =====================================================================
+   监视墙（v1.6.0）
+   输出层与舞台屏每秒回报一次心跳。这里只看「最后一条心跳有多新」，
+   不猜画面内容：卡住、掉全屏、窗口被关，都表现为这一行变黄或变灰。
+   ===================================================================== */
+const Mon = {
+  data: { output: null, stage: null }, sig: '',
+
+  seen(m) {
+    if (!m || (m.from !== 'output' && m.from !== 'stage')) return;
+    this.data[m.from] = {
+      at: Date.now(), idx: m.idx, txt: m.txt || '', song: m.song || 0,
+      running: !!m.running, fs: !!m.fs, bo: !!m.bo
+    };
+  },
+
+  refresh(force) {
+    const box = $('#monWall');
+    if (!box) return;
+    const sig = JSON.stringify(this.data) + '|' + (force ? Math.floor(Date.now() / 1000) : '');
+    if (sig === this.sig) return;
+    this.sig = sig;
+    let live = 0;
+    ['output', 'stage'].forEach(k => {
+      const row = box.querySelector('[data-mon="' + k + '"]');
+      if (!row) return;
+      const d = this.data[k];
+      const age = d ? (Date.now() - d.at) / 1000 : 1e9;
+      const ok = !!d && age <= 3;
+      if (ok) live++;
+      row.classList.toggle('live', ok);
+      row.classList.toggle('stale', !!d && !ok);
+      const ln = row.querySelector('.ln');
+      const rt = row.querySelector('.rt');
+      if (!ok) {
+        ln.textContent = d ? ('信号中断 ' + Math.round(age) + 's') : '未打开';
+        rt.innerHTML = '<b>--</b>';
+        return;
+      }
+      ln.textContent = d.bo ? '清屏中' : (d.txt || (d.idx < 0 ? '待命 · 预滚空档' : '—'));
+      rt.innerHTML = '<b>' + secToTc(d.song, S.fps) + '</b><span class="fs' + (d.fs ? '' : ' off') + '">'
+        + (d.fs ? 'FULL' : 'WIN') + '</span>';
+    });
+    const tag = $('#monWallTag');
+    if (tag) {
+      tag.textContent = live === 2 ? '2/2 在线' : (live ? live + '/2 在线' : '离线');
+      tag.className = 'tag' + (live === 2 ? ' ok' : '');
+    }
+  }
+};
+
+/* =====================================================================
+   v1.6.0 三块新面板的绑定：MIDI 自动化 / 第二歌词轨 / 监视墙
+   ===================================================================== */
+function bindV160() {
+  const pushState = () => Bus.send('state', UI.payload());
+
+  /* --- MIDI 自动化 --- */
+  const swAuto = $('#swMidiAuto');
+  if (swAuto) swAuto.onclick = () => {
+    if (S.midiAuto && S.midiAuto.on) {
+      MidiAuto.stop();
+      saveState(); syncMidiAutoUI();
+      toast('MIDI 自动化已关闭');
+      return;
+    }
+    MidiAuto.start().then(name => {
+      saveState(); syncMidiAutoUI();
+      toast('MIDI 自动化 → ' + name);
+    }).catch(e => toast((e && e.message) || 'MIDI 打不开'));
+  };
+
+  const selPort = $('#midiAutoPort');
+  if (selPort) selPort.onchange = () => {
+    if (!S.midiAuto) S.midiAuto = { on: false, port: '', by: {} };
+    S.midiAuto.port = selPort.value || '';
+    saveState();
+    if (S.midiAuto.on) {
+      MidiAuto.start().then(n => { syncMidiAutoUI(); toast('输出端口 → ' + n); })
+        .catch(e => toast((e && e.message) || '端口切换失败'));
+    }
+  };
+
+  const addEvt = () => {
+    const rawT = ($('#meT') && $('#meT').value || '').trim();
+    const t = rawT ? parseTimeStr(rawT) : Clock.nowSong();
+    if (!isFinite(t)) { toast('时间填得不对：可用 12.4 或 01:02:03.40'); return; }
+    const kind = ($('#meKind') && $('#meKind').value) || 'note';
+    const ch = Math.max(1, Math.min(16, parseInt($('#meCh').value, 10) || 1));
+    const a = Math.max(0, Math.min(127, parseInt($('#meA').value, 10) || 0));
+    const b = Math.max(0, Math.min(127, parseInt($('#meB').value, 10) || 0));
+    const list = MidiAuto.list().slice();
+    list.push({ t: Math.max(0, t), kind: kind, ch: ch, a: a, b: b });
+    list.sort((x, y) => x.t - y.t);
+    MidiAuto.setList(list);
+    saveState(); renderMidiEvts();
+    if ($('#meT')) $('#meT').value = '';
+    toast('已加事件 ' + fmtShort(Math.max(0, t)) + ' · ' + evtLabel({ kind: kind, ch: ch, a: a, b: b }));
+  };
+  if ($('#btnEvtAdd')) $('#btnEvtAdd').onclick = addEvt;
+  if ($('#btnEvtFromNow')) $('#btnEvtFromNow').onclick = () => {
+    if ($('#meT')) $('#meT').value = fmtShort(Clock.nowSong());
+  };
+  if ($('#btnEvtClear')) $('#btnEvtClear').onclick = () => {
+    if (!MidiAuto.list().length) { toast('本首没有事件'); return; }
+    MidiAuto.setList([]);
+    saveState(); renderMidiEvts();
+    toast('本首事件已清空');
+  };
+
+  /* 端口热插拔：插上设备后下拉里要立刻能选到。原来的回调（MTC 输出）要接着跑 */
+  const prevPorts = MidiHub.onPorts;
+  MidiHub.onPorts = () => {
+    if (typeof prevPorts === 'function') { try { prevPorts(); } catch (e) { } }
+    syncMidiAutoUI();
+  };
+
+  /* --- 第二歌词轨 --- */
+  const swSub = $('#swSub');
+  if (swSub) swSub.onclick = () => {
+    if (!LINES2.length) { toast('先导入第二轨歌词'); return; }
+    S.sub.on = !S.sub.on;
+    saveState(); syncSubUI(); pushState();
+  };
+
+  const rOff = $('#subOffset');
+  if (rOff) {
+    rOff.oninput = () => {
+      S.sub.offset = Math.max(-3000, Math.min(3000, parseInt(rOff.value, 10) || 0));
+      UI._v2($('#subOffset'), S.sub.offset);
+      UI._t($('#subOffVal'), (S.sub.offset > 0 ? '+' : '') + S.sub.offset + ' ms');
+    };
+    rOff.onchange = () => { saveState(); pushState(); };
+  }
+
+  $$('#subTarget button').forEach(b => b.onclick = () => {
+    S.sub.target = b.dataset.subt || 'both';
+    saveState(); syncSubUI(); pushState();
+  });
+
+  if ($('#btnSubImport')) $('#btnSubImport').onclick = () => $('#subFile').click();
+  if ($('#subFile')) $('#subFile').onchange = ev => {
+    const f = ev.target.files[0];
+    ev.target.value = '';
+    if (!f) return;
+    const read = new FileReader();
+    read.onload = () => {
+      /* parseLyric 会顺手把 [ti:] / ⌚ 库标题写进 META，第二轨不该改主标题 */
+      const bakT = META.title, bakA = META.artist;
+      const rows = parseLyric(String(read.result));
+      META.title = bakT; META.artist = bakA;
+      if (!rows.length) { toast('这份文件里没解析出歌词'); return; }
+      LINES2 = rows;
+      S.sub.title = f.name.replace(/\.[^.]+$/, '');
+      S.sub.on = true;
+      saveState(); syncSubUI(); pushState();
+      toast('第二轨已载入 ' + rows.length + ' 行');
+    };
+    read.readAsText(f, 'utf-8');
+  };
+  if ($('#btnSubClear')) $('#btnSubClear').onclick = () => {
+    LINES2 = [];
+    S.sub.on = false; S.sub.title = '';
+    saveState(); syncSubUI(); pushState();
+    toast('第二轨已清空');
+  };
 }
 
 function SOCK_UI() {

@@ -36,21 +36,32 @@ function show(label) {
 }
 
 const indep = show('独立  ');
-console.log('  独立模式保持原值:', indep[0].tcIn === 3600 && indep[1].tcIn === 3900 && indep[2].tcIn === 4200);
+const indepOk = indep[0].tcIn === 3600 && indep[1].tcIn === 3900 && indep[2].tcIn === 4200;
+console.log('  独立模式保持原值:', indepOk);
 
 S.setlistMode = 'chain'; S.setlistGap = 0;
 ctx._slotCache = null;
 const chain = show('连续  ');
 const dA = 105, dB = 52.5, dC = 300;
-console.log('  A→B 应为', 3600 + dA, '实际', chain[1].tcIn, '=>', chain[1].tcIn === 3600 + dA);
-console.log('  B→C 应为', 3600 + dA + dB, '实际', chain[2].tcIn, '=>', chain[2].tcIn === 3600 + dA + dB);
+const abOk = chain[1].tcIn === 3600 + dA;
+const bcOk = chain[2].tcIn === 3600 + dA + dB;
+console.log('  A→B 应为', 3600 + dA, '实际', chain[1].tcIn, '=>', abOk);
+console.log('  B→C 应为', 3600 + dA + dB, '实际', chain[2].tcIn, '=>', bcOk);
 
 S.setlistGap = 2;
 ctx._slotCache = null;
 const gap = show('间隔2m ');
-console.log('  含间隔 A→B 应为', 3600 + dA + 120, '实际', gap[1].tcIn, '=>', gap[1].tcIn === 3600 + dA + 120);
+const gapOk = gap[1].tcIn === 3600 + dA + 120;
+console.log('  含间隔 A→B 应为', 3600 + dA + 120, '实际', gap[1].tcIn, '=>', gapOk);
 
 /* 缓存不应把改动盖掉 */
 S.setlistMode = 'indep';
 const back = show('切回独立');
-console.log('  缓存失效正确:', back[1].tcIn === 3900);
+const cacheOk = back[1].tcIn === 3900;
+console.log('  缓存失效正确:', cacheOk);
+
+void dC;
+const checks = { indep: indepOk, chainAB: abOk, chainBC: bcOk, chainGap: gapOk, cacheInvalidate: cacheOk };
+const ok = Object.values(checks).every(Boolean);
+console.log('RESULT', JSON.stringify(checks), ok ? 'PASS' : 'FAIL');
+process.exitCode = ok ? 0 : 1;

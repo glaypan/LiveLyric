@@ -28,6 +28,9 @@ const PORT = portIdx >= 0 ? parseInt(args[portIdx + 1], 10) : parseInt(process.e
 const HOST = '127.0.0.1';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 const PAGE = path.join(__dirname, 'LiveLyric.html');
+/* 跨 origin 存档镜像落这里：系统临时目录，不进仓库、换版本也不丢 */
+const os = require('os');
+const MIRROR_FILE = path.join(os.tmpdir(), 'livelyric-mirror.json');
 
 function get(url, headers) {
   return new Promise((resolve, reject) => {
@@ -371,6 +374,49 @@ const server = http.createServer(async (req, res) => {
 
   if (u.pathname === '/health') {
     return json(res, 200, { ok: 1, app: 'livelyric', port: PORT });
+  }
+
+  /* ---- 跨 origin 存档镜像（v1.7.0）----
+     localStorage 按 origin 隔离：端口从 17321 换到 17331、或换机器，存档就“消失”了。
+     页面每次存档顺手上报一份到这里（落 os.tmpdir，不进仓库），
+     新 origin 启动时若自己没有存档，就能问一句「要不要导入上一份」。
+     只给本机回环用，不承担多用户/多份历史。 */
+  if (u.pathname === '/api/mirror') {
+    if (req.method === 'POST') {
+      const chunks = [];
+      let size = 0;
+      let tooBig = false;
+      req.on('data', (c) => {
+        size += c.length;
+        if (size > 8 * 1024 * 1024) { tooBig = true; req.destroy(); return; }
+        chunks.push(c);
+      });
+      req.on('end', () => {
+        if (tooBig) return json(res, 413, { ok: 0, err: 'too big' });
+        try {
+          const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+          if (!body || !body.state || typeof body.state !== 'object') return json(res, 400, { ok: 0, err: 'state required' });
+          const meta = {
+            origin: String(body.origin || ''),
+            savedAt: Date.now(),
+            lines: Array.isArray(body.state.LINES) ? body.state.LINES.length : 0,
+            title: (body.state.META && body.state.META.title) || ''
+          };
+          fs.writeFileSync(MIRROR_FILE, JSON.stringify({ meta, state: body.state }), 'utf8');
+          return json(res, 200, { ok: 1, meta });
+        } catch (e) {
+          return json(res, 400, { ok: 0, err: e.message });
+        }
+      });
+      return;
+    }
+    try {
+      if (!fs.existsSync(MIRROR_FILE)) return json(res, 200, { ok: 0, err: 'empty' });
+      const j = JSON.parse(fs.readFileSync(MIRROR_FILE, 'utf8'));
+      return json(res, 200, { ok: 1, meta: j.meta, state: j.state });
+    } catch (e) {
+      return json(res, 200, { ok: 0, err: e.message });
+    }
   }
 
   if (u.pathname === '/ltc') {
