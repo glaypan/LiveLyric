@@ -423,7 +423,7 @@ node LiveLyricServer.js --port 17321 --no-open
 
 | 版本 | 日期 | 提交 | tag | 资产 |
 |---|---|---|---|---|
-| v1.6.1 | 2027-01-02 | PENDING_SHA（逐字动画合成；v1.6.0 全部功能随本版首次发布） | `v1.6.1` | `LiveLyric-v1.6.1.zip`（156,880 B，SHA256 `7D3905C5…6AAA7A`）+ `LiveLyric-Desktop-v1.6.1-win-x64.zip`（105,594,637 B，SHA256 `D8ACE584…D5244B`） |
+| v1.6.1 | 2027-01-02 | `9fd0dcc`（逐字动画合成；v1.6.0 全部功能随本版首次发布） | `v1.6.1` | `LiveLyric-v1.6.1.zip`（156,880 B，SHA256 `7D3905C5…6AAA7A`）+ `LiveLyric-Desktop-v1.6.1-win-x64.zip`（105,594,637 B，SHA256 `D8ACE584…D5244B`） |
 | v1.6.0 | 2026-12-30 | `f47c57f`（MIDI 自动化 + 第二轨 + 监视墙 + 舞台字号/逐字叠加/CSV 映射 + Program 多轨引擎） | 未发布 | 本地绿色包 `dist/LiveLyric-Desktop-v1.6.0-win-x64.zip`（105,591,721 B，SHA256 `635017B1…5AC1BC`，未上传） |
 | v1.5.2 | 2026-12-06 | `418375d`（舞台屏逐字排版） | 未发布 | — |
 | v1.5.1 | 2026-12-03 | `dab3516`（舞台屏纯歌词 + 四排版） | 未发布 | — |
