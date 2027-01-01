@@ -12,16 +12,16 @@
 |---|---|
 | 本地目录 | `E:\AI\豆包\vj\LiveLyric` |
 | GitHub | https://github.com/glaypan/LiveLyric （公开） |
-| 当前版本 | v1.6.0（MIDI 自动化 + 第二歌词轨 + 监视墙 + 舞台字号/逐字叠加/CSV 映射/迁移提示 + Program 多轨引擎桌面版）；上一发布 v1.5.0 |
-| 最新 Release | https://github.com/glaypan/LiveLyric/releases/tag/v1.5.0 （资产 `LiveLyric-v1.5.0.zip`） |
-| 分支 | `main`，tag `v1.5.0`；`dab3516`（v1.5.1）、`418375d`（v1.5.2）；v1.6.0 已构建并本地提交，未打 tag / 未发布 |
-| 工作区状态 | v1.6.0 已提交（见发行记录），未打 tag / 未发 Release |
+| 当前版本 | v1.6.1（逐字动画合成）；v1.6.0 的全部功能随本版一起首次发布（Program 多轨引擎桌面版 / 舞台屏升级 / MIDI 自动化 / 第二歌词轨 / 监视墙 / CSV 映射 / 迁移提示）；上一发布 v1.5.0 |
+| 最新 Release | https://github.com/glaypan/LiveLyric/releases/tag/v1.6.1 （资产 `LiveLyric-v1.6.1.zip`、`LiveLyric-Desktop-v1.6.1-win-x64.zip`） |
+| 分支 | `main`，tag `v1.6.1`（见发行记录）；v1.6.0 未单独打 tag |
+| 工作区状态 | v1.6.1 已发布，工作区干净（提交号见发行记录） |
 
 ## 目录结构
 
 | 路径 | 作用 |
 |---|---|
-| `LiveLyric.html` | **构建产物**，272,809 B（SHA256 `29B67382…FECB89`），不要手改（下次构建会覆盖） |
+| `LiveLyric.html` | **构建产物**，282,426 B（SHA256 `3B3579C4…CD07E7`），不要手改（下次构建会覆盖） |
 | `src/_p1_head.html` | HTML 头、设计 token、基础布局 |
 | `src/_p2_css2.css` | 字幕样式、动画、11 套视觉风格、渐隐遮罩 |
 | `src/_p3_console_a.html` | 控制台界面上半（时间码源、MIDI 遥控、偏移、现场工具） |
@@ -57,8 +57,8 @@ powershell -ExecutionPolicy Bypass -File tools\build.ps1
 ```
 
 - 只改 `src/_p1…_p9`，改完必须跑构建重拼 `LiveLyric.html`；直接改产物会在下次构建被覆盖。
-- 拼接用 `\n` 连接，以 **UTF-8 无 BOM** 写回，打印产物字节数。当前产物 245,372 B。
-- 已验证：**v1.6.0 最终产物 272,809 B / `29B6738238CC789E1827444495ECC7E97E8C26DB24FC673FF0B4C22D1BFECB89`（2026-12-30，连跑两次同哈希）**；v1.6.0 早前产物 `9C71B2E24D04379DA8CB46971793917E37DA77E9F7E489299DF33BC854EB6722`（245,372 B，2026-12-10 无引擎/桌面版时）；v1.5.2 产物为 `3E571BF11CB7AFBB274F407364252CA26D3CEB16C82C7679545AFF0F450CBA8B`；v1.5.1 产物为 `8094F196867216551E2C78898403B242CE610EF5C1BF0975D640082F3AB185E9`；v1.5.0 产物为 `6FD038966BA23B9D081D34C96A8A969EB9190902C9608260F2F87B7B35A32E6F`；v1.4.12 产物为 `1EF83B9A…42C5`（177,862 B）；v1.4.11 发布产物为 `458CF0CCC5C7947838DBA7930225B21D2645D948EA4BBC3CD882B0E99D406552`；v1.4.10 产物为 `042B1E40…693830`。
+- 拼接用 `\n` 连接，以 **UTF-8 无 BOM** 写回，打印产物字节数。当前产物 282,426 B。
+- 已验证：**v1.6.1 最终产物 282,426 B / `3B3579C49959B69D12B0E9DF509E92401432DF6F1894A417B16BEF5643CD07E7`（2026-12-31，连跑两次同哈希）**；v1.6.0 最终产物 272,809 B / `29B6738238CC789E1827444495ECC7E97E8C26DB24FC673FF0B4C22D1BFECB89`（2026-12-30，连跑两次同哈希）；v1.6.0 早前产物 `9C71B2E24D04379DA8CB46971793917E37DA77E9F7E489299DF33BC854EB6722`（245,372 B，2026-12-10 无引擎/桌面版时）；v1.5.2 产物为 `3E571BF11CB7AFBB274F407364252CA26D3CEB16C82C7679545AFF0F450CBA8B`；v1.5.1 产物为 `8094F196867216551E2C78898403B242CE610EF5C1BF0975D640082F3AB185E9`；v1.5.0 产物为 `6FD038966BA23B9D081D34C96A8A969EB9190902C9608260F2F87B7B35A32E6F`；v1.4.12 产物为 `1EF83B9A…42C5`（177,862 B）；v1.4.11 发布产物为 `458CF0CCC5C7947838DBA7930225B21D2645D948EA4BBC3CD882B0E99D406552`；v1.4.10 产物为 `042B1E40…693830`。
 - 也可用 pwsh 7 跑：`pwsh -ExecutionPolicy Bypass -File tools\build.ps1`。
 - **注意（本次修）**：`tools/build.ps1` 内含中文注释，原先是无 BOM 的 UTF-8，被 Windows PowerShell 5.1 按 ANSI 解码后引号被吞，报 `Missing closing ')'` 直接构建失败。已改为 UTF-8 **带 BOM**，5.1 与 pwsh 7 均能正常执行，产物字节与哈希不变。以后编辑此脚本请保留 BOM。
 - `build.ps1` 支持 `-OutFile` 参数输出到别处（默认仓库根的 `LiveLyric.html`）。
@@ -348,9 +348,29 @@ node LiveLyricServer.js --port 17321 --no-open
 
 **踩坑**：① Prism 开流失败的真因是 I32 未支持，`err` 事件没被探针接住，表现成「超时 / 驱动被占用」——以后加格式先看 `err`。② 打包版被遮挡时 `Page.captureScreenshot` 会永远等帧，必须 `bringToFront` + 超时 + `disable-backgrounding-occluded-windows`。③ 探针脚本用的 CDP WebSocket 不会自己关，末尾必须 `process.exit()`，否则 `node xxx.mjs` 跑完不返回。
 
+### 2026-12-31 增补记录（v1.6.1 逐字动画合成）
+
+**问题**：旧逐字填充是 JS 每帧写 `--p` 让 `background: linear-gradient(... var(--p))` + `background-clip:text` 重新上色，每次写入触发整行样式重算与重绘；帧率低时进度由 JS 驱动会掉队。
+
+**实现**：`_p8_js_out.js` 顶层新增 `KAnim`（全页共用）。`KAnim.on()` = `S.keng !== 'css' && Element.prototype.animate 存在`；`KAnim.times(line, n)` 产出每字 `{t0, d}`，与 `Renderer.wordProgress` 同口径（`gw` 整词 / `t,d` 逐字 / 无字级时间按行评分 / `words[c]` 为空直接亮满）；`KAnim.build(hiEls, line, n)` 给每个高亮层元素 `el.animate([inset(0 100% 0 0), inset(0 0 0 0)], {duration: d*1000, fill:'both', easing:'linear'})` 并 `pause()`，失败则该字直接 `clipPath='inset(0 0 0 0)'` 不黑字；`KAnim.sync(list, time, playing, st)` 暂停时只在 `time !== st.sig` 才写 `currentTime`，播放时首帧/检测到 `|Δsong − Δwall| > 0.12` 即整体重定位并 `play()`，之后每 250ms 巡检一次、单字偏差 >140ms 才校 `currentTime`。
+
+**结构**：输出层 `Renderer.fillText(div, line, isCur)` 在 `S.style==='karaoke' && isCur && KAnim.on()` 时把 `.char` 拆成 `.c-lo + .c-hi`（`this._hiEls`），`fill()` 清空 `_ka/_hiEls` 并重置 `_wP`；`updateWords()` 命中动画引擎时首帧 `KAnim.build` + 每帧 `KAnim.sync`，不再走旧 `--p` 循环；`render(time, blackout, playing)` 新增第三参，`OutApp` 的 `frame()` 传 `this.snap.running`，存到 `Renderer._playing`。`applyStyle()` 加 `k-anim` 类并比较 `_kEng`，变了下帧重建当前行。
+
+**舞台屏**：`StageApp.applyStyle()` 把引擎写进 `data-keng`，`#stageView` 类名加 `k-anim`，变了清 `_v/_kKey/_ka/_hiEls`；`paintCur()` 的 key 加引擎位 `A|P`，`animOn` 时 `.kch` 拆 `.k-lo + .k-hi`，重建后建 `_ka` 并 `KAnim.sync(..., !!this.snap.running, ...)`；`textCur()` 也清 `_ka/_hiEls`。`kpSet()` 旧路保留。
+
+**CSS**：`_p2_css2.css` 在 `.s-karaoke .lyrline.cur .char` 之后加 `.frame.k-anim .lyrline.cur .char`（去渐变、`position:relative`、`color:inherit`）、`.c-lo`（`rgba(255,255,255,.40)`）、`.c-hi`（绝对定位、`#fff`、`clip-path:inset(0 100% 0 0)`、`will-change:clip-path`、`pointer-events:none`）；`_p1_head.html` 在 `.sv-cur .kch` 之后加 `.k-anim .sv-cur .kch` / `.k-lo` / `.k-hi`（`.k-lo` 用 `.32`）。选择器优先级大于旧 `--p` 规则，旧规则原样保留。
+
+**状态与开关**：`DEF_STATE` 加 `keng:'anim'`；`loadState()` 里 `if (S.keng !== 'css') S.keng = 'anim'`；`_p4` 输出设置加「逐字动画合成」开关 `#swKeng`（`title` 带说明）；`_p9` 在 `sw('#swFocus')` 之后单独绑定：`!KAnim.ok()` 时 toast 并拒绝切换，否则切 `S.keng` + `saveState()` + `Bus.send('state', UI.payload())` + `Renderer.applyStyle()`。
+
+**工具**：`tools/probe-features.mjs` 的「逐字叠加后已有字被点亮」由只认 `--p` 改为 `.k-hi` 动画 `currentTime > 0` 或 `--p > 0` 二选一。
+
+**验证**：`engine/.tmp/kanim-check.mjs`（临时不入库）19/19，`engine/.tmp/keng-switch.mjs` 开关往返 PASS；截图 `engine/.tmp/kanim-{out,stage}-{css,anim}.png` 对照一致；构建 282,426 B / `3B3579C4…CD07E7`（两次同哈希）；`tools/test.ps1` 5/5、`tools/e2e-desktop.mjs` 18/18、`tools/probe-features.mjs` 19/19。两引擎 3 s 对比：都 60 FPS（本机 vsync 上限，FPS 无差异）；`Renderer.render` JS 0.049–0.072 → 0.033–0.041 ms/帧；`--p` 写入 190 → 0；`currentTime` 写入 0（播放中未触发校时）；样式重算耗时 11.8–17.6 → 7.3–12.3 ms。
+
+**未验证 / 边界**：只在 Windows Electron 26（Chromium 116）跑过；macOS 10.14.6 未真机；没有度量 `clip-path` 动画是否进合成线程；低配老机器上的帧率收益未实测。
+
 ## 当前能力速览
 
-- 11 种字幕样式：classic / karaoke / glow / bounce / vertical / minimal / type / neon / duo / marquee / persp；4 组组合预设。
+- 11 种字幕样式：classic / karaoke / glow / bounce / vertical / minimal / type / neon / duo / marquee / persp；4 组组合预设。**v1.6.1 起** karaoke 逐字填充（输出层与舞台屏逐字）默认走双层 `clip-path` + WAAPI 动画（`KAnim`，`S.keng='anim'`），控制台「逐字动画合成」关掉或环境无 `Element.animate` 时回退旧 `--p` 渐变。
 - 时间码源：LTC（自带解码器，跨零间隔判位 + bit cell 相位跟踪）、MTC（quarter/full frame 收发双向）、WS（断线指数退避重连 + 5 s 心跳）。
 - MIDI 遥控（v1.5.0）：note/CC，Learn 绑定，5 个动作，绑定持久化。
 - 舞台屏（v1.5.2）：独立第三窗口，只有当前行 / 下一行 / 到下一行剩余秒数；七种排版（居中 / 提词 / 上下 / 单行 / 逐字 / 竖排 / 双语），逐字按时间轴像卡拉 OK 点亮、英文整词同步推进，竖排为垂直列，双语把第二轨贴到当前行正下方，长句按字宽均衡断两行；独立目标屏与全屏。**v1.6.0 增**：字号按 `min(1vw,1.78vh)` 换算（竖屏 1.15vh）+ 0.7–1.5 倍率滑杆；居中/提词/上下/单行 可叠加逐字点亮；屏幕热插拔与 DPI 变化自动重算。
@@ -386,11 +406,12 @@ node LiveLyricServer.js --port 17321 --no-open
 - 缓存与状态只存本机浏览器、且按 origin 隔离，换机器/清缓存/换端口都要重新取词或导入工程。
 - 面板「写前比对」假设状态字段只由控制台自己写；以后别处改同一行文字要同时清缓存，否则停在旧值。
 - LTC 是满幅音频，只能进声卡输入，绝不能送扬声器。
+- 逐字动画合成（v1.6.1）只在 Windows Electron 26 / Chromium 116 验证；macOS 10.14.6 未真机跑过；`clip-path` 动画是否进合成线程、老机器帧率收益都未实测（本机两引擎都锁 60 FPS）。
 - 时间码断链不会停走：按最后帧自由续走并标红 `RUN · FREE`，这是演出取舍而非缺陷。
 
 ## 待办
 
-1. **版本与发行**：v1.6.0 已本地提交但**未打 tag / 未发 Release**（用户要求发版前先说一声）。发版流程：`APP_VER` + `<title>` → README/CHANGELOG/`RELEASE-v1.6.0.md` → 构建核对字节与哈希 → 5 文件 ZIP + `dist/LiveLyric-Desktop-v1.6.0-win-x64.zip` → commit + annotated tag + `gh release create`。
+1. **版本与发行**：v1.6.1 已发布（tag `v1.6.1`，两个资产已上传）。下一版发版流程：`APP_VER` + `<title>` → README/CHANGELOG/`RELEASE-vX.md` → 构建核对字节与哈希 → 5 文件 `LiveLyric-vX.zip` + `pwsh -File tools\package-desktop.ps1` 绿色包 → commit + annotated tag + `gh release create`（用户要求发版前先说一声）。
 2. **真机验证缺口**：macOS 10.14.6（引擎与 Electron 壳都还没在目标机编译运行）、真实双屏/异 DPI 下的副屏落位与舞台屏字号、`getScreenDetails` 授权后的多屏枚举、真实 MIDI 硬件（IAC / loopMIDI / 脚踏 / 打击垫）的 MTC 收发与遥控、macOS 上舞台窗原生全屏——都只在本机 Windows + 单屏 + 桩端口验证过。
 3. **网易云逐字**：匿名态拿不到 `yrc`，靠 AMLL TTML 兜底；要更稳得带登录 cookie 走 eapi（服务端已留签名路径，未接登录态）。
 4. **VJ-Studio 交叉核对**：v1.4.10 的 CHANGELOG 提到与 VJ-Studio v3.11.1 做过双软件对照，结论散落在当次对话里，没形成文档。补一份到 README 或 `docs/`（**只写文档，不碰 VJ-Studio 代码**）。
@@ -402,6 +423,7 @@ node LiveLyricServer.js --port 17321 --no-open
 
 | 版本 | 日期 | 提交 | tag | 资产 |
 |---|---|---|---|---|
+| v1.6.1 | 2027-01-02 | PENDING_SHA（逐字动画合成；v1.6.0 全部功能随本版首次发布） | `v1.6.1` | `LiveLyric-v1.6.1.zip`（156,880 B，SHA256 `7D3905C5…6AAA7A`）+ `LiveLyric-Desktop-v1.6.1-win-x64.zip`（105,594,637 B，SHA256 `D8ACE584…D5244B`） |
 | v1.6.0 | 2026-12-30 | `f47c57f`（MIDI 自动化 + 第二轨 + 监视墙 + 舞台字号/逐字叠加/CSV 映射 + Program 多轨引擎） | 未发布 | 本地绿色包 `dist/LiveLyric-Desktop-v1.6.0-win-x64.zip`（105,591,721 B，SHA256 `635017B1…5AC1BC`，未上传） |
 | v1.5.2 | 2026-12-06 | `418375d`（舞台屏逐字排版） | 未发布 | — |
 | v1.5.1 | 2026-12-03 | `dab3516`（舞台屏纯歌词 + 四排版） | 未发布 | — |
@@ -421,4 +443,4 @@ node LiveLyricServer.js --port 17321 --no-open
 
 ## 新项目第一条消息（可直接粘贴）
 
-> 接手 LiveLyric 项目。本地目录 `E:\AI\豆包\vj\LiveLyric`，仓库 https://github.com/glaypan/LiveLyric，当前 v1.6.0。先读 `README.md` 和 `HANDOFF.md`。源码只改 `src/_p1…_p9`，改完跑 `tools\build.ps1` 重拼 `LiveLyric.html`。不要动 VJ-Studio 的任何文件。
+> 接手 LiveLyric 项目。本地目录 `E:\AI\豆包\vj\LiveLyric`，仓库 https://github.com/glaypan/LiveLyric，当前 v1.6.1。先读 `README.md` 和 `HANDOFF.md`。源码只改 `src/_p1…_p9`，改完跑 `tools\build.ps1` 重拼 `LiveLyric.html`。不要动 VJ-Studio 的任何文件。

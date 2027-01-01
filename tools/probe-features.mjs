@@ -1,4 +1,4 @@
-// v1.6.0 功能探针：逐字叠加 / 字号倍率 / CSV 列映射 / 跨 origin 镜像 / 屏幕监听
+// v1.6 功能探针：逐字叠加 / 字号倍率 / CSV 列映射 / 跨 origin 镜像 / 屏幕监听（逐字点亮兼容 v1.6.1 动画引擎）
 // 用法：先起 Electron（打包版或 dev 都行）带 --remote-debugging-port，
 //   $env:CDP='http://127.0.0.1:9333'; $env:LL_SHOT='1'; node tools/probe-features.mjs
 import fs from 'node:fs';
@@ -115,8 +115,14 @@ if (stageT) {
   await sleep(1500);
   const on = await st.eval(`
     const v = document.getElementById('stageView');
+    /* v1.6.1：默认动画引擎是双层 .k-hi + WAAPI clip-path；回退 --p 时看 --p */
+    const litOf = (s) => {
+      const hi = s.querySelector('.k-hi');
+      if (hi) { const a = hi.getAnimations()[0]; return !!a && a.currentTime > 0; }
+      return parseFloat(s.style.getPropertyValue('--p')) > 0;
+    };
     return { kch: document.querySelectorAll('#svCur .kch').length, kara: v.dataset.kara, cls: v.className,
-             lit: Array.from(document.querySelectorAll('#svCur .kch')).filter(s => parseFloat(s.style.getPropertyValue('--p')) > 0).length };
+             lit: Array.from(document.querySelectorAll('#svCur .kch')).filter(litOf).length };
   `);
   check('逐字叠加后 a 版式逐字出 span', on.kch > 0 && on.kara === '1', on);
   check('逐字叠加后已有字被点亮', on.lit > 0, on.lit);
@@ -215,7 +221,7 @@ check('别端口存档 → 提示出现', mig.shown === true, mig.info.slice(0, 
 check('点「导入上一份存档」把行拿回来了', mig.after > 0 && mig.hiddenAfter === true, { before: mig.before, after: mig.after });
 
 const pass = results.filter((r) => r.ok).length;
-console.log(`\nv1.6.0 探针：${pass}/${results.length}`);
+console.log(`\nv1.6 探针：${pass}/${results.length}`);
 if (pass !== results.length) process.exitCode = 1;
 /* CDP 的 WebSocket 不会自己释放，必须显式退出，否则探针跑完还挂在那里 */
 process.exit(results.length - pass ? 1 : 0);

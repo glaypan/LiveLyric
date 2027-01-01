@@ -1140,6 +1140,20 @@ const ConsoleApp = {
     /* 这两个只改 frame 上的类名，重跑 applyStyle 即可，不必重建歌词 DOM */
     sw('#swFade', 'fade', () => { Renderer.applyStyle(); });
     sw('#swFocus', 'focus', () => { Renderer.applyStyle(); });
+    /* 逐字渲染引擎（v1.6.1）：开 = 双层 + WAAPI clip-path（KAnim）；关 = 回退旧 --p 渐变。
+       输出层与舞台屏都跟 S.keng 走；环境没有 Element.animate 时开关置灰，自动走旧路 */
+    if ($('#swKeng')) {
+      const kb = $('#swKeng');
+      kb.classList.toggle('on', KAnim.on());
+      kb.onclick = () => {
+        if (!KAnim.ok()) { toast('此环境不支持 Element.animate，只能走 --p 渐变'); return; }
+        S.keng = KAnim.on() ? 'css' : 'anim';
+        kb.classList.toggle('on', KAnim.on());
+        saveState(); Bus.send('state', UI.payload());
+        Renderer.applyStyle();
+        toast(S.keng === 'anim' ? '逐字动画合成：双层 clip-path（浏览器动画推进）' : '逐字动画合成已关：回退 --p 渐变');
+      };
+    }
 
     /* --- 歌词驱动模式 --- */
     $$('#tcModeSeg .btn').forEach(b => b.addEventListener('click', () => {

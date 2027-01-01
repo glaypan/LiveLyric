@@ -1,6 +1,6 @@
 {
   "name": "livelyric-desktop",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "private": true,
   "description": "LiveLyric 桌面版：Electron 26 壳 + 原生多轨音频引擎",
   "main": "main.js",

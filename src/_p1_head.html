@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LiveLyric v1.6.0 · 实时歌词同步系统</title>
+<title>LiveLyric v1.6.1 · 实时歌词同步系统</title>
 <style>
 :root{
   --bg:#0A1014; --bg2:#0D1418; --panel:#111A1E; --panel2:#172126;
@@ -230,6 +230,13 @@ body.is-stage{background:#000}
 .sv-cur .kch{display:inline-block;white-space:pre;
   background:linear-gradient(90deg,#FFF var(--p),rgba(255,255,255,.32) var(--p));
   -webkit-background-clip:text;background-clip:text;color:transparent}
+/* 逐字合成渲染（v1.6.1）：底字 .k-lo + 高亮字 .k-hi 叠两层，.k-hi 的 clip-path 由 WAAPI 左→右推进（KAnim）。
+   与上面 --p 渐变二选一：S.keng 关掉或环境不支持 animate 时回落 --p */
+.k-anim .sv-cur .kch{position:relative;background:none;-webkit-background-clip:border-box;
+  background-clip:border-box;color:inherit}
+.k-anim .sv-cur .kch .k-lo{color:rgba(255,255,255,.32)}
+.k-anim .sv-cur .kch .k-hi{position:absolute;left:0;top:0;color:#FFF;white-space:pre;
+  clip-path:inset(0 100% 0 0);will-change:clip-path;pointer-events:none}
 .sv-k .sv-cur.dim{color:#4A525E}
 .sv-k .sv-next .txt{font-size:calc(var(--svu) * 1.8 * var(--svk))}
 /* V 竖排：当前行竖排成列（自上而下、列从右往左），只留当前行；戏曲 / 国风 / 侧屏用 */

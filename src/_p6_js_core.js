@@ -40,7 +40,7 @@ function tcToSec(tc, fps) {
 function msToSec(s) { const v = parseFloat(s); return isFinite(v) ? v / 1000 : 0; }
 
 /* ---------- 状态 ---------- */
-const APP_VER = '1.6.0';
+const APP_VER = '1.6.1';
 const DEF_STATE = {
   style: 'classic', bg: 'none', fs: 100, lh: 150, ratio: '16:9',
   fps: 25, offset: 0, smooth: true, showTc: false, cap: true,
@@ -55,6 +55,8 @@ const DEF_STATE = {
   tracking: 100, strokeW: 0, strokeC: '#000000', shadowB: 0, shadowC: '#000000',
   /* 视觉增强（1.4.5）：边缘渐隐让首尾行淡出；聚焦放大让当前行比其他行略大 */
   fade: true, focus: false,
+  /* 逐字渲染引擎（v1.6.1）：anim 双层 + WAAPI clip-path（KAnim，默认）；css 回退旧的 --p 渐变 */
+  keng: 'anim',
   /* 组合预设：一套样式 + 参数存成一槽，现场一键切换（1.4.7） */
   presetMine: null,
   mirror: 'off',
@@ -141,6 +143,8 @@ function loadState() {
       if (!S.midiMap || typeof S.midiMap !== 'object' || Array.isArray(S.midiMap)) S.midiMap = {};
       S.useAmll = d.S.useAmll !== false;
       if (!['day', 'night', 'auto'].includes(S.uiTheme)) S.uiTheme = 'night';
+      /* v1.6.1：旧存档没有 keng，缺省走动画引擎；只认 anim / css 两个值 */
+      if (S.keng !== 'css') S.keng = 'anim';
     }
     if (Array.isArray(d.LINES)) LINES = d.LINES;
     if (Array.isArray(d.LINES2)) LINES2 = d.LINES2;

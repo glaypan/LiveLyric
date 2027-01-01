@@ -1,4 +1,103 @@
 /* =====================================================================
+   逐字填充引擎（v1.6.1）
+   旧路：JS 每帧算每个字的进度，写 --p 让渐变重新上色（每帧触发整行重绘）。
+   新路：每个字两层 —— .c-lo / .k-lo（底字）+ .c-hi / .k-hi（高亮字），给高亮层建一条
+   clip-path: inset(0 100% 0 0 → 0 0 0 0) 的 WAAPI 动画，创建后由浏览器动画时间轴自己走；
+   JS 每帧只做一次算术判断，只在「跳转 / 暂停 / 漂移 >140ms」时才改 currentTime。
+   不支持 Element.animate（KAnim.ok()=false）或开关关掉（S.keng='css'）时回落 --p。
+   ===================================================================== */
+const KAnim = {
+  ok() { return typeof Element !== 'undefined' && !!Element.prototype.animate; },
+  /* 当前是否走动画引擎：开关开着且环境支持 */
+  on() { return S.keng !== 'css' && this.ok(); },
+
+  /* 每个字的起点与时长（歌曲秒），与 Renderer.wordProgress 完全同口径 */
+  times(line, n) {
+    const ws = line.words;
+    const out = new Array(n);
+    if (ws && ws.length) {
+      for (let c = 0; c < n; c++) {
+        const w = ws[c];
+        if (!w) { out[c] = null; continue; }   /* 没给时间的字：直接亮满（同 wordProgress 返回 1） */
+        if (w.gw) out[c] = { t0: w.gt, d: Math.max(0.01, w.gd) };
+        else out[c] = { t0: (w.t == null ? line.t : w.t), d: Math.max(0.01, w.d || 0.01) };
+      }
+    } else {
+      /* 无逐字时间：整行时长均分到每个字，和旧的兜底一致 */
+      const dur = Math.max(0.1, line.dur || 2.5), step = dur / Math.max(1, n);
+      for (let c = 0; c < n; c++) out[c] = { t0: line.t + step * c, d: step };
+    }
+    return out;
+  },
+
+  /* hiEls：每个字的高亮层元素。返回 [{a, t0, d, ms}]；无时间的字该项为 null（已置全亮） */
+  build(hiEls, line, n) {
+    const tm = this.times(line, n);
+    const list = [];
+    for (let c = 0; c < n; c++) {
+      const el = hiEls && hiEls[c], t = tm[c];
+      if (!el) { list.push(null); continue; }
+      if (!t) { el.style.clipPath = 'inset(0 0 0 0)'; list.push(null); continue; }
+      const ms = Math.max(30, t.d * 1000);
+      let a = null;
+      try {
+        a = el.animate(
+          [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }],
+          { duration: ms, fill: 'both', easing: 'linear' });
+        a.pause();
+        a.currentTime = -1;
+      } catch (e) { a = null; }
+      if (a) list.push({ a, t0: t.t0, d: t.d, ms });
+      else { el.style.clipPath = 'inset(0 0 0 0)'; list.push(null); }  /* 建失败宁可全亮，别让字黑着 */
+    }
+    return list;
+  },
+
+  /* 每帧调用也要便宜：暂停时只在时间真的变了（拖动 / 调偏移）才写 currentTime；
+     播放中先看歌曲时间是否跟着真实时间走，不跟就是跳转（seek / 换时钟源），立刻整体重定位 */
+  sync(list, time, playing, st) {
+    if (!list || !list.length) return;
+    const now = Date.now();
+    if (!playing) {
+      if (st.run !== false) { st.run = false; st.sig = null; }
+      if (st.sig === time) return;
+      st.sig = time;
+      for (let i = 0; i < list.length; i++) {
+        const it = list[i]; if (!it) continue;
+        try { it.a.pause(); it.a.currentTime = (time - it.t0) * 1000; } catch (e) { }
+      }
+      return;
+    }
+    let jump = st.run !== true;
+    if (!jump) {
+      const dSong = time - st.pt, dt = (now - st.pat) / 1000;
+      if (Math.abs(dSong - dt) > 0.12) jump = true;
+    }
+    st.pt = time; st.pat = now;
+    if (jump) {
+      st.run = true; st.chk = now;
+      for (let i = 0; i < list.length; i++) {
+        const it = list[i]; if (!it) continue;
+        try { it.a.currentTime = (time - it.t0) * 1000; it.a.play(); } catch (e) { }
+      }
+      return;
+    }
+    if (now - (st.chk || 0) < 250) return;
+    st.chk = now;
+    for (let i = 0; i < list.length; i++) {
+      const it = list[i]; if (!it) continue;
+      const want = (time - it.t0) * 1000;
+      if (want >= it.ms) continue;                  /* 已唱完的字停在 100%，不再碰 */
+      const cur = it.a.currentTime;
+      if (cur == null) continue;
+      if (Math.abs(cur - want) > 140) {
+        try { it.a.currentTime = want; if (it.a.playState !== 'running') it.a.play(); } catch (e) { }
+      }
+    }
+  }
+};
+
+/* =====================================================================
    输出渲染器
    ===================================================================== */
 const Renderer = {
@@ -16,8 +115,12 @@ const Renderer = {
 
   applyStyle() {
     if (!this.stack) return;
+    const kEng = (S.style === 'karaoke' && KAnim.on()) ? 'anim' : 'css';
+    /* 换引擎：当前行 DOM 结构要换（双层 ↔ 单层），下一帧重建 */
+    if (this._kEng !== kEng) { this._kEng = kEng; this.curIdx = -2; }
     this.stack.className = 'lyrstack';
     this.frame.className = 'frame s-' + S.style
+      + (kEng === 'anim' ? ' k-anim' : '')
       + (S.fade === false ? '' : ' fade-mask')
       + (S.focus ? ' focus-zoom' : '');
     const h = this.frame.clientHeight || 800;
@@ -70,12 +173,14 @@ const Renderer = {
     this.stack.innerHTML = '';
     this.curEl = null;
     this.curIdx = -2;
+    this._ka = null; this._hiEls = null;
   },
 
   fill(idx) {
     const stack = this.stack;
     stack.innerHTML = '';
     this._wP = [];
+    this._ka = null; this._hiEls = [];
     const cap = S.cap;
     const from = cap ? -1 : 0;
     const to = cap ? 1 : 0;
@@ -84,24 +189,34 @@ const Renderer = {
       const line = (i >= 0 && i < LINES.length) ? LINES[i] : null;
       const div = document.createElement('div');
       div.className = 'lyrline ' + (d === 0 ? 'cur' : (line ? 'ctx' : 'ghost'));
-      if (line) { this.fillText(div, line); this.applyFx(div); }
+      if (line) { this.fillText(div, line, d === 0); this.applyFx(div); }
       else div.innerHTML = '&nbsp;';
       if (d === 0) this.curEl = div;
       stack.appendChild(div);
     }
   },
 
-  fillText(div, line) {
-    /* 逐字样式都要拆成字符：逐字填充靠 --p 推进，弹入与打字机靠 --i 递延 */
+  fillText(div, line, isCur) {
+    /* 逐字样式都要拆成字符：逐字填充靠逐字进度推进，弹入与打字机靠 --i 递延 */
     if (S.style === 'karaoke' || S.style === 'bounce' || S.style === 'type') {
       const frag = document.createDocumentFragment();
       const chars = Array.from(line.text);
+      /* 逐字填充 + 动画引擎：当前行每个字拆成 底字(.c-lo) + 高亮字(.c-hi) 两层 */
+      const anim = isCur && S.style === 'karaoke' && KAnim.on();
       for (let c = 0; c < chars.length; c++) {
         const sp = document.createElement('span');
         sp.className = 'char';
-        sp.textContent = chars[c] === ' ' ? '\u00A0' : chars[c];
+        const ch = chars[c] === ' ' ? '\u00A0' : chars[c];
         sp.style.setProperty('--i', c);
-        sp.style.setProperty('--p', '0%');
+        if (anim) {
+          const lo = document.createElement('span'); lo.className = 'c-lo'; lo.textContent = ch;
+          const hi = document.createElement('span'); hi.className = 'c-hi'; hi.textContent = ch;
+          sp.appendChild(lo); sp.appendChild(hi);
+          this._hiEls.push(hi);
+        } else {
+          sp.style.setProperty('--p', '0%');
+          sp.textContent = ch;
+        }
         frag.appendChild(sp);
       }
       div.appendChild(frag);
@@ -110,7 +225,8 @@ const Renderer = {
     }
   },
 
-  render(time, blackout) {
+  render(time, blackout, playing) {
+    this._playing = !!playing;
     if (!LINES.length) return;
     if (blackout) {
       if (this.curIdx !== -3) { this.curIdx = -3; this.stack.style.opacity = '0'; }
@@ -149,6 +265,15 @@ const Renderer = {
     const chars = this.curEl.children;
     if (!chars.length || !chars[0].classList.contains('char')) return;
     if (S.style !== 'karaoke') return;
+    /* 动画引擎：首帧给当前行整行建 clip-path 动画，之后每帧只做状态比对，不写任何样式 */
+    if (KAnim.on() && this._hiEls && this._hiEls.length === chars.length) {
+      if (!this._ka) {
+        this._ka = KAnim.build(this._hiEls, line, chars.length);
+        this._kaSt = { run: null, sig: null };
+      }
+      KAnim.sync(this._ka, time, this._playing, this._kaSt);
+      return;
+    }
     /* 写前比对：0.5% 一档，没变就不碰 style（旧实现每帧对每个字无条件 setProperty，
        叠加逐字渐变 + 滤镜，老机器上每帧重绘整行） */
     const last = this._wP || (this._wP = []);
@@ -393,7 +518,7 @@ const OutApp = {
     Bus.send('hello', { from: 'output' });
     const frame = () => {
       const t = this.now();
-      Renderer.render(t, this.blackout);
+      Renderer.render(t, this.blackout, this.snap.running);
       Renderer.overlay();
       this.renderSub(t);
       const tc = secToTc(this.nowTc(t), S.fps);
@@ -546,6 +671,7 @@ const StageApp = {
   snap: { song: 0, tc: 0, running: false, locked: false, at: 0 },
   _v: {},
   _kOn: false, _kKey: null, _kChars: null, _kp: [],
+  _ka: null, _kaSt: null, _hiEls: null,
 
   init() {
     Bus.listen(msg => this.onBus(msg));
@@ -580,13 +706,16 @@ const StageApp = {
     }
     const want = 'sv-' + this.stageStyle();
     const kara = this.karaActive() ? '1' : '0';
-    if (v.dataset.sv === want && v.dataset.kara === kara) return;
+    const animOn = this.karaActive() && KAnim.on();
+    const eng = animOn ? 'anim' : 'css';
+    if (v.dataset.sv === want && v.dataset.kara === kara && v.dataset.keng === eng) return;
     v.dataset.sv = want;
     v.dataset.kara = kara;
-    v.className = want;
-    /* 换版式后 svCur 可能是纯文本也可能是逐字 span，缓存全部作废，下一帧重建 */
+    v.dataset.keng = eng;
+    v.className = want + (animOn ? ' k-anim' : '');
+    /* 换版式 / 换逐字引擎后 svCur 结构会变（纯文本 / 逐字单层 / 逐字双层），缓存全部作废，下一帧重建 */
     this._v = {};
-    this._kKey = null;
+    this._kKey = null; this._ka = null; this._hiEls = null;
   },
 
   isKaraoke() { return this.stageStyle() === 'k'; },
@@ -684,6 +813,7 @@ const StageApp = {
   textCur(cur) {
     if (this._kOn) {
       this._kOn = false; this._kKey = null; this._kChars = null; this._kp = [];
+      this._ka = null; this._hiEls = null;
       this._v = {};
       const el = document.getElementById('svCur');
       if (el) { el.textContent = ''; el.classList.remove('dim'); }
@@ -754,14 +884,15 @@ const StageApp = {
     const el = document.getElementById('svCur');
     if (!el) return;
     const st = this.stageStyle();
-    /* 版式进 key：同一行在「逐字」与「逐字叠加」下结构不同，必须重建 */
-    const key = st + '|' + (line ? 'L' + line.t + '|' + line.text : 'N');
+    const animOn = KAnim.ok() && KAnim.on();
+    /* 版式进 key：同一行在「逐字」与「逐字叠加」下结构不同，必须重建；渲染引擎也进 key */
+    const key = st + '|' + (animOn ? 'A' : 'P') + '|' + (line ? 'L' + line.t + '|' + line.text : 'N');
     if (!this._kOn || this._kKey !== key) {
       this._kOn = true; this._kKey = key;
       el.textContent = '';
       const wantDim = !line;
       if (el.classList.contains('dim') !== wantDim) el.classList.toggle('dim', wantDim);
-      this._kChars = null; this._kp = [];
+      this._kChars = null; this._kp = []; this._ka = null; this._hiEls = [];
       if (!line) { el.textContent = LINES.length ? '…' : '—'; return; }
       /* a/b/c/d 叠加逐字时仍要均衡断两行：断点插 <br>，逐字单元照样按时间点亮 */
       const cut = st === 'k' ? -1 : this.cutAt(line.text, el);
@@ -771,8 +902,17 @@ const StageApp = {
         if (i === cut) frag.appendChild(document.createElement('br'));
         const sp = document.createElement('span');
         sp.className = 'kch';
-        sp.textContent = ch === ' ' ? '\u00A0' : ch;
-        sp.style.setProperty('--p', '0%');
+        const txt = ch === ' ' ? '\u00A0' : ch;
+        if (animOn) {
+          /* 动画引擎：底字 + 高亮字两层，高亮层由 WAAPI clip-path 推进 */
+          const lo = document.createElement('span'); lo.className = 'k-lo'; lo.textContent = txt;
+          const hi = document.createElement('span'); hi.className = 'k-hi'; hi.textContent = txt;
+          sp.appendChild(lo); sp.appendChild(hi);
+          this._hiEls.push(hi);
+        } else {
+          sp.style.setProperty('--p', '0%');
+          sp.textContent = txt;
+        }
         frag.appendChild(sp);
         chars.push(sp);
       });
@@ -782,6 +922,14 @@ const StageApp = {
     if (!line || !this._kChars) return;
     const chars = this._kChars;
     const n = chars.length;
+    if (animOn && this._hiEls && this._hiEls.length === n) {
+      if (!this._ka) {
+        this._ka = KAnim.build(this._hiEls, line, n);
+        this._kaSt = { run: null, sig: null };
+      }
+      KAnim.sync(this._ka, t, !!this.snap.running, this._kaSt);
+      return;
+    }
     const ws = line.words;
     if (!ws || !ws.length) {
       const p = Math.min(1, Math.max(0, (t - line.t) / Math.max(0.1, line.dur || 2.5)));

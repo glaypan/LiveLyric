@@ -1,6 +1,31 @@
 # 更新日志
 
-## 未发布 — v1.6.0（舞台字号 / CSV 列映射 / 逐字叠加 / ASIO I32 / 工程化与打包）2026-12-30
+## v1.6.1 — 2027-01-02（逐字动画合成：双层 clip-path + WAAPI）
+
+### 新：逐字填充交给浏览器动画，JS 不再每帧写 `--p`
+
+- 旧路：JS 每帧算每个字的进度写 `--p`，让 `background: linear-gradient(... var(--p))` + `background-clip:text` 重新上色；每次写入都触发整行样式重算与重绘，帧率低时进度还会掉队。
+- 新路：当前行每个字拆两层 —— 底字 `.c-lo` / `.k-lo`（暗字）+ 高亮字 `.c-hi` / `.k-hi`（白字，绝对定位盖在上面），高亮层 `clip-path: inset(0 100% 0 0 → 0 0 0 0)` 从左扫到右。输出层 `karaoke` 当前行、舞台屏逐字 `k` 与 `a/b/c/d` 逐字叠加共用同一套 `KAnim`（`src/_p8_js_out.js`）。
+- 时长口径与旧 `Renderer.wordProgress` 完全一致：`gw` 整词同步、`t`/`d` 逐字、无字级时间按行评分、`words` 里没给时间的字直接亮满（空格）。
+- 调度：每个字建一条 WAAPI 动画（`fill:'both'`、`easing:'linear'`、`duration` = 该字时长）。
+  - 暂停态：`pause()`，只在歌曲时间真的变了（拖动 / 调偏移 / 换行）才设置 `currentTime`，静止时零写入。
+  - 播放态：建好后由动画时间轴自己走；每帧只做一次「歌曲时间是否还跟着真实时间走」的算术判断，每 250ms 巡检一次漂移，超过 140ms 才校 `currentTime`；跳转（seek / 换时钟源 / 暂停再启）立刻整体重定位。
+- 回退与开关：`S.keng`（`anim` 默认 / `css` 旧 `--p` 渐变），控制台输出设置「**逐字动画合成**」切换，写存档并随 `state` 推给输出层与舞台屏；环境没有 `Element.animate` 时开关置灰自动走旧路；单字建动画失败则该字直接全亮（不黑字）。旧存档没有 `keng` 时 `loadState()` 补默认 `anim`。
+- 引擎切换即时生效：输出层 `Renderer.applyStyle()` 用 `_kEng` 变化让当前行重建；舞台屏 `applyStyle()` 把引擎写进 `data-keng` 并切 `#stageView.k-anim`，`paintCur()` 的缓存 key 加引擎位，不用刷新窗口。
+- CSS：`_p2_css2.css` 加 `.frame.k-anim .lyrline.cur .char` 三规则，`_p1_head.html` 加 `.k-anim .sv-cur .kch` 三规则；旧 `--p` 渐变规则原样保留供回退。
+
+### 验证（Windows 本机 Electron 26 / Chromium 116）
+
+- 新验收脚本 `engine/.tmp/kanim-check.mjs`（临时，不入库）19/19：双层结构、暂停定位（`Hello` 整词五字同为右缩 33.33%）、未唱到 100%、空格全亮、播放 1s 动画自走、播放中跳转重定位与歌曲时间吻合、暂停精确落位且静止、`--p` 回退、舞台 `k` / `a+叠加` / 回退；截图对照 `kanim-out-css/anim.png`、`kanim-stage-css/anim.png` 视觉一致；控制台开关往返切换 PASS。
+- 两引擎对比（输出层，17 字逐字行，播放 3 s，两次实测）：两引擎都锁 60 FPS（本机 vsync 上限，**这台机器 FPS 看不出差异**）；`Renderer.render` JS 耗时 0.049–0.072 → 0.033–0.041 ms/帧；3 s 内 `--p` 写入 190 → 0 次、`currentTime` 写入 0 次（动画自走，无需逐帧校时）；主线程样式重算耗时 11.8–17.6 → 7.3–12.3 ms（事件数不变，来自 HUD 读数，逐字本身不再触发）。
+- 回归：`tools/test.ps1` 5/5、`tools/e2e-desktop.mjs` 18/18、`tools/probe-features.mjs` 19/19（「逐字叠加后已有字被点亮」改为兼容 `.k-hi` 动画与 `--p` 两种引擎）。最终产物 282,426 B / `3B3579C49959B69D12B0E9DF509E92401432DF6F1894A417B16BEF5643CD07E7`（连跑两次同哈希）；打包版 `dist/LiveLyric-Desktop-v1.6.1-win-x64`（80 files / 250,233,227 B；zip 105,594,637 B / `D8ACE584193B840D8D4026BF009005C0A74C33F56EBCD10B7C4AF1E017D5244B`）上 e2e 18/18、探针 19/19、kanim 19/19、开关往返 PASS。
+
+### 边界
+
+- 只在 Windows + Electron 26 验证；macOS 10.14.6 的 Chromium 116 内核理论上同能力，**未真机跑过**。
+- Chromium 116 是否把 `clip-path` 动画放进合成线程没有单独度量；收益来自「JS 不再每帧写样式」，低配老机器上的帧率提升未实测。
+
+## v1.6.0 — 2026-12-30（舞台字号 / CSV 列映射 / 逐字叠加 / ASIO I32 / 工程化与打包）
 
 ### 新：舞台屏字号按屏换算 + 倍率
 
@@ -54,7 +79,7 @@
 - 打包版（`dist/LiveLyric-Desktop-v1.6.0-win-x64`）e2e **18/18 PASS**，功能探针 `tools/probe-features.mjs` **19/19 PASS**（逐字叠加出 span 并点亮、倍率 1.3× 让字号从 96.6 px → 125.6 px、怪表列映射自动猜出 `起点=第2列 / 歌词=第1列` 并导入 3 行、镜像同 origin 可读、别 origin 存档提示并一键导入）。
 - 未做：macOS 10.14.6 真机（引擎与壳都还没在目标机上编译运行过）。
 
-## 未发布 — 代码审查修复 + 字幕显示改进（2026-12-25）
+## v1.6.0 — 代码审查修复 + 字幕显示改进（2026-12-25）
 
 ### 修复：音频引擎（`engine/`）
 
@@ -88,7 +113,7 @@
 - 临时验收（`engine/.tmp/`，不入库）：解析对齐 9/9、引擎修复 6/6、CDP 界面（竖排/双语/断行/逐字整词/输出层不闪黑）13/13。
 - 未在 macOS 10.14.6 真机验证；WAAPI 合成层方案未采用（Chromium 116 下 `--p` 自定义属性动画不上合成线程，收益仅剩省 JS 写样式，已由去重覆盖）。
 
-## 未发布 — Program 多轨引擎（beta）
+## v1.6.0 — Program 多轨引擎（beta）
 
 **网页永远拿不到多通道声卡，所以这一块搬到了原生。**
 

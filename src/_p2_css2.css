@@ -95,6 +95,13 @@ body.is-output .out{display:block}
 .s-karaoke .lyrline.cur{text-shadow:0 0 22px rgba(255,255,255,.16),0 2px 26px rgba(0,0,0,.7)}
 .s-karaoke .lyrline.cur .char{background:linear-gradient(90deg,#fff var(--p),rgba(255,255,255,.40) var(--p));
   -webkit-background-clip:text;background-clip:text;color:transparent}
+/* 逐字合成渲染（v1.6.1）：底字 .c-lo + 高亮字 .c-hi 叠两层，.c-hi 的 clip-path 由 WAAPI 左→右推进（KAnim）。
+   与上面的 --p 渐变二选一：S.keng 关掉或环境不支持 animate 时回落 --p */
+.frame.k-anim .lyrline.cur .char{position:relative;background:none;-webkit-background-clip:border-box;
+  background-clip:border-box;color:inherit}
+.frame.k-anim .lyrline.cur .char .c-lo{color:rgba(255,255,255,.40)}
+.frame.k-anim .lyrline.cur .char .c-hi{position:absolute;left:0;top:0;color:#fff;white-space:pre;
+  clip-path:inset(0 100% 0 0);will-change:clip-path;pointer-events:none}
 .s-glow .lyrstack{font-weight:700;letter-spacing:.04em}
 .s-glow .lyrline.cur{color:#DFFFFA;text-shadow:0 0 10px rgba(59,227,198,.55),0 0 34px rgba(59,227,198,.26),0 0 72px rgba(59,227,198,.12)}
 .s-bounce .lyrline.cur .char{display:inline-block;animation:chb .42s cubic-bezier(.34,1.56,.64,1) both;
